@@ -22,7 +22,7 @@ vi.mock('@/lib/file-storage', () => ({
 }))
 
 vi.mock('@/lib/file-upload-validation', () => ({
-  MAX_GLOBAL_FILE_SIZE_MB: 10,
+  MAX_GLOBAL_FILE_SIZE_MB: 50,
   validateUploadFile: (...args: unknown[]) => validateUploadFileMock(...args),
 }))
 
@@ -43,6 +43,19 @@ describe('POST /api/admin/files/upload (Admin Supplementary File Upload)', () =>
       sanitizedFilename: 'lampiran_admin.pdf',
       checksum: 'fakechecksum123',
     })
+  })
+
+  it('returns 413 when content-length exceeds 55 MB', async () => {
+    const req = new Request('http://localhost:3456/api/admin/files/upload', {
+      method: 'POST',
+      headers: {
+        'content-length': String(56 * 1024 * 1024),
+      },
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(413)
+    const json = await res.json()
+    expect(json.error).toBe('Ukuran payload melebihi batas 50 MB')
   })
 
   it('rejects unauthenticated requests with 401 Unauthorized', async () => {

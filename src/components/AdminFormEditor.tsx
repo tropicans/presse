@@ -1896,7 +1896,7 @@ export default function AdminFormEditor({ formId }: Props) {
                         <option value="images_and_pdf">Gambar &amp; Dokumen PDF (PNG, JPG, WEBP, PDF)</option>
                         <option value="images">Gambar saja (PNG, JPG, WEBP)</option>
                         <option value="pdf">Dokumen PDF saja (PDF)</option>
-                        <option value="all">Semua format didukung (Maks 10 MB)</option>
+                        <option value="all">Semua format didukung (Maks 50 MB)</option>
                       </select>
                     </label>
 
@@ -1912,7 +1912,9 @@ export default function AdminFormEditor({ formId }: Props) {
                         <option value={1}>1 MB</option>
                         <option value={2}>2 MB</option>
                         <option value={5}>5 MB (Standar)</option>
-                        <option value={10}>10 MB (Maksimal)</option>
+                        <option value={10}>10 MB</option>
+                        <option value={25}>25 MB</option>
+                        <option value={50}>50 MB (Maksimal)</option>
                       </select>
                     </label>
 
@@ -1935,7 +1937,7 @@ export default function AdminFormEditor({ formId }: Props) {
 
                     <div style={{ gridColumn: '1 / -1' }}>
                       <p className="admin-builder-option-helper" style={{ margin: '4px 0 0 0' }}>
-                        Berkas yang diunggah responden akan disimpan secara aman di penyimpanan objek privat. Batas maksimal ukuran berkas sistem adalah 10 MB.
+                        Berkas yang diunggah responden akan disimpan secara aman di penyimpanan objek privat. Batas maksimal ukuran berkas sistem adalah 50 MB.
                       </p>
                     </div>
                   </div>

@@ -50,7 +50,7 @@ export function getFilePresetLabel(preset?: string): string {
     case 'pdf':
       return 'Dokumen PDF saja (PDF)'
     case 'all':
-      return 'Semua format didukung (Maks 10 MB)'
+      return 'Semua format didukung (Maks 50 MB)'
     case 'images_and_pdf':
     default:
       return 'Gambar & Dokumen PDF (PNG, JPG, WEBP, PDF)'

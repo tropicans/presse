@@ -1021,7 +1021,7 @@ describe('FileField configuration, serialization, and preview parity', () => {
     expect(bounded[0].fieldId).toBe('valid_field')
   })
 
-  it('clamps maxSizeMB to [1..10] and maxFiles to [1..5] boundaries', () => {
+  it('clamps maxSizeMB to [1..50] and maxFiles to [1..5] boundaries', () => {
     const oversizeJson = {
       fileConfigs: [{
         fieldId: 'field_file_clamped',
@@ -1031,7 +1031,7 @@ describe('FileField configuration, serialization, and preview parity', () => {
     }
 
     const clampedMax = readFormFileConfigs(oversizeJson as never, ['field_file_clamped'])
-    expect(clampedMax[0].maxSizeMB).toBe(10)
+    expect(clampedMax[0].maxSizeMB).toBe(50)
     expect(clampedMax[0].maxFiles).toBe(5)
 
     const undersizeJson = {

@@ -14,7 +14,7 @@ describe('File Field Renderer (Plan 47-02)', () => {
       expect(getFilePresetLabel('images_and_pdf')).toBe('Gambar & Dokumen PDF (PNG, JPG, WEBP, PDF)')
       expect(getFilePresetLabel('images')).toBe('Gambar saja (PNG, JPG, WEBP)')
       expect(getFilePresetLabel('pdf')).toBe('Dokumen PDF saja (PDF)')
-      expect(getFilePresetLabel('all')).toBe('Semua format didukung (Maks 10 MB)')
+      expect(getFilePresetLabel('all')).toBe('Semua format didukung (Maks 50 MB)')
 
       // Fallbacks
       expect(getFilePresetLabel(undefined)).toBe('Gambar & Dokumen PDF (PNG, JPG, WEBP, PDF)')
@@ -33,6 +33,7 @@ describe('File Field Renderer (Plan 47-02)', () => {
       expect(getFileConstraintText(2, 1)).toBe('Maks 2 MB • 1 berkas')
       expect(getFileConstraintText(5, 3)).toBe('Maks 5 MB • 3 berkas')
       expect(getFileConstraintText(10, 5)).toBe('Maks 10 MB • 5 berkas')
+      expect(getFileConstraintText(50, 5)).toBe('Maks 50 MB • 5 berkas')
 
       // Defaults
       expect(getFileConstraintText()).toBe('Maks 5 MB • 1 berkas')

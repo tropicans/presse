@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { fileTypeFromBuffer } from 'file-type'
 
-export const MAX_GLOBAL_FILE_SIZE_MB = 10
+export const MAX_GLOBAL_FILE_SIZE_MB = 50
 
 export const ALLOWED_MIME_PRESETS: Record<string, string[]> = {
   images: ['image/jpeg', 'image/png', 'image/webp'],

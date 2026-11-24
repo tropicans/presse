@@ -107,6 +107,19 @@ describe('POST /api/public/files/upload', () => {
 
   const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])
 
+  it('returns 413 when content-length exceeds 55 MB', async () => {
+    const req = new NextRequest('http://localhost:3456/api/public/files/upload', {
+      method: 'POST',
+      headers: {
+        'content-length': String(56 * 1024 * 1024),
+      },
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(413)
+    const json = await res.json()
+    expect(json.error).toBe('Ukuran payload melebihi batas 50 MB')
+  })
+
   it('returns 400 when slug or fieldId is missing', async () => {
     const formData = new FormData()
     formData.append('file', new Blob([pngHeader], { type: 'image/png' }), 'test.png')

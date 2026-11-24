@@ -912,7 +912,7 @@ export function readFormFileConfigs(
     seenFieldIds.add(fieldId)
 
     const rawSize = typeof item.maxSizeMB === 'number' ? item.maxSizeMB : 5
-    const maxSizeMB = Math.max(1, Math.min(10, Math.round(rawSize)))
+    const maxSizeMB = Math.max(1, Math.min(50, Math.round(rawSize)))
 
     let allowedPreset: FileFieldPreset = 'images_and_pdf'
     if (
@@ -3083,7 +3083,7 @@ export async function updateAdminForm(id: string, payload: UpdateAdminFormPayloa
     .filter((f) => f.type === 'file')
     .map((f) => {
       const rawSize = typeof f.maxSizeMB === 'number' ? f.maxSizeMB : 5
-      const maxSizeMB = Math.max(1, Math.min(10, Math.round(rawSize)))
+      const maxSizeMB = Math.max(1, Math.min(50, Math.round(rawSize)))
 
       let allowedPreset: FileFieldPreset = 'images_and_pdf'
       if (

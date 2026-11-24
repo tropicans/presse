@@ -11,8 +11,8 @@ const UPLOAD_RATE_LIMIT = { limit: 30, windowMs: 600_000 } // 30 uploads per 10 
 export async function POST(request: NextRequest) {
   try {
     const contentLength = request.headers.get('content-length')
-    if (contentLength && Number(contentLength) > 12 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Ukuran payload melebihi batas 10 MB' }, { status: 413 })
+    if (contentLength && Number(contentLength) > 55 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
     }
 
     const ip = getClientIp(request.headers)
