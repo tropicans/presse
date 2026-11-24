@@ -80,6 +80,7 @@ Last activity: 2026-11-16 — Milestone v2.3 shipped: File Upload & MinIO Object
 | `20260928-form-field-copy-from-feature` | 2026-09-28 | Fitur salin nilai pertanyaan (Checkbox 'Sama dengan...') pada Form Builder, Public Form, dan Live Preview | Complete ✓ |
 | `261116-d2w-ganti-dari-himpun-menjadi-form` | 2026-11-16 | Hapus sisa identitas Himpun di kode runtime: rename `HimpunLogo` → `FormLogo` di 12 konsumen, buang class `himpun-logo-*`, bersihkan nama DB default `himpun` di `vitest.config.ts` | Complete ✓ |
 | `261116-cfn-ganti-jangan-jadi-himpun-tapi-form-kemud` | 2026-11-16 | Finalisasi perubahan nama `HIMPUN` → `Form` di `package.json`, `README.md`, `AGENTS.md` serta analisis arsitektur fitur upload file | Complete ✓ |
+| `261124-ay0-buat-maksimal-50mb` | 2026-11-24 | Tingkatkan batas maksimal ukuran upload berkas dari 10 MB menjadi 50 MB di engine, route handlers, Nginx, dan form builder | Complete ✓ |
 
 ## Performance Metrics
 
