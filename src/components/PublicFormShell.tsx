@@ -35,7 +35,7 @@ export default function PublicFormShell({ form }: PublicFormShellProps) {
           <AttendanceForm form={form} />
         </div>
         <footer className="editorial-powered-footer">
-          <FormLogo size={16} />
+          <FormLogo size={16} monochrome />
           <span>Powered by <strong>Form</strong></span>
         </footer>
       </main>

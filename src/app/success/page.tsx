@@ -55,9 +55,12 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
           </svg>
         </div>
         <h1 className="success-title">Konfirmasi Pengiriman</h1>
+        {form?.title && (
+          <p className="success-form-title">{form.title}</p>
+        )}
         {submissionId && (
           <p className="success-submission-id">
-            [ ID: {submissionId} ]
+            [ ID Referensi: {submissionId} ]
           </p>
         )}
         <p className="success-message">
@@ -97,7 +100,7 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
           )}
         </div>
         <footer className="success-powered-footer">
-          <FormLogo size={16} />
+          <FormLogo size={16} monochrome />
           <span>Powered by <strong>Form</strong></span>
         </footer>
       </main>

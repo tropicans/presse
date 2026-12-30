@@ -1,31 +1,30 @@
-# Requirements — Milestone v2.4: Editorial Monochrome Unification & antislop-ui Remediation
+# Requirements — Milestone v2.5: UX Audit Remediation & Interaction Polish
 
-**Goal:** Menyatukan seluruh 12 halaman dan komponen Form ke satu arah **Editorial Minimalist Monochrome** melalui root `DESIGN.md`, sekaligus memperbaiki seluruh temuan audit `antislop-ui` (HIGH, MEDIUM, LOW) di kode sumber tanpa mematahkan test suite maupun fitur existing.
+**Goal:** Menyelesaikan seluruh temuan live `/uxaudit` dan audit UX kode pada rute publik maupun admin tanpa merusak test existing, keamanan OAuth, atau skema DB.
 
 ## Active Requirements
 
-### Foundation & Direction
-- **MONO-UI-01**: Root `DESIGN.md` menetapkan Editorial Minimalist Monochrome (`ENERGY 1 / RHYTHM 2 / MOTION 1`) beserta alasan satu baris untuk palet, tipografi, garis, radius, bayangan, ikon, dan motion.
-- **MONO-UI-02**: Migrasi Google Fonts dari `@import url(...)` render-blocking di `globals.css` ke `next/font/google` di `src/app/layout.tsx`, plus hapus `src/app/page.module.css` mati dan SVG starter Next.js tak terpakai di `public/`.
-- **MONO-UI-03**: Perbarui `public/manifest.json` `theme_color` dari `#1877F2` menjadi `#000000`.
+### Phase 59 — Reproducing Tests First (RED Phase)
+- **UX-FIX-01**: Tambahkan test otomatis yang mereproduksi seluruh bug utama (kontras `.success-icon svg`, override dark `.theme-toggle`, override mobile `40px`, radio kotak `0px`, label terpilih meredup, `box-shadow: 0 1px 3px`, error hidrasi `/admin/login` + kebocoran `ADMIN_EMAILS`, copy `/admin/invite`, konfirmasi `/success`, kontras tombol `Buka Form`, HiDPI `SignaturePad`, stale error banner + step jump + focus `AttendanceForm`, serta `window.confirm` di `AdminFormEditor`).
 
-### Navigation & Broken Controls
-- **MONO-UI-04**: Perbaiki dead 404 link `/admin/forms/[id]/edit` di `FormAnalyticsView.tsx` menjadi `/admin/forms/[id]`, tambahkan tautan langsung ke `/admin/forms/[id]/analytics` di `AdminFormsList.tsx`, dan perbaiki class tombol CTA `/admin/invite` (`admin-login-google-btn`).
-- **MONO-UI-05**: Hapus navigasi circular (`/` di `admin/login`, `/admin/login` di footer sidebar `AdminFormsList`/`AdminTable`), sembunyikan link `/admin/users` untuk non-superadmin, tambahkan `.forms-mobile-nav` pada `/admin/users`, dan posisikan `ThemeToggle` di atas `.forms-mobile-nav` pada layar `<= 960px`.
-- **MONO-UI-06**: Tambahkan `noopener` pada seluruh link `target="_blank"` (`rel="noopener noreferrer"`).
+### Phase 60 — Dark Mode, Status Pages, Auth Hydration & Signature HiDPI
+- **UX-FIX-02**: Hapus aturan lama `html[data-theme='dark'] .theme-toggle` (navy/slate) dan override media akhir `min-height: 40px; bottom: 12px`; pastikan target sentuh mobile `>= 44px`, kontras tinggi di light/dark, serta posisi `bottom: 82px` hanya saat `.forms-mobile-nav` aktif (atau `bottom: 16px` pada rute publik tanpa bottom nav).
+- **UX-FIX-03**: Perbaiki ikon centang `/success` agar kontras tinggi di light & dark mode, tampilkan judul form (jika tersedia) dan label referensi ID kiriman yang jelas.
+- **UX-FIX-04**: Pindahkan tombol recovery `Buka Form` di `PublicFormPage.tsx` keluar dari blok header hitam (atau beri kontras penuh) dengan label jelas (`Buka Daftar Hadir`), agar tidak menyatu hitam-di-atas-hitam.
+- **UX-FIX-05**: Perbaiki `src/app/admin/login/page.tsx`: ganti `window.location.search` di `useMemo` menjadi `useSearchParams` dalam `<Suspense>` (hapus React hydration error `#418`), hilangkan kebocoran nama env internal `ADMIN_EMAILS` dari copy pengguna, cegah orphan wrap `"ini"`, dan tampilkan halaman portal login dengan CTA jelas tanpa menendang pengunjung langsung ke `accounts.google.com` sebelum mereka membaca konteks.
+- **UX-FIX-06**: Perbaiki `src/components/AdminInviteClaim.tsx`: bedakan judul alert antara token kedaluwarsa (`isExpired`) vs token hilang/tidak valid/sudah digunakan, dan rapikan copy pemulihan.
+- **UX-FIX-07**: Perbaiki bug HiDPI di `src/components/SignaturePad.tsx` (`applyTypedSignature` memakai dimensi CSS `clientWidth`/`140`, bukan `canvas.width`/`canvas.height` fisik) serta tambahkan hint visual monokrom *"Gambar tanda tangan di sini"* saat kanvas kosong.
 
-### Design Tokens, Contrast & CSS Hygiene
-- **MONO-UI-07**: Definisikan seluruh CSS custom property yang sebelumnya undefined (`--bg-canvas`, `--bg-elevated`, `--bg-surface-subtle`, `--border-hover`, `--border-line`, `--border-color`, `--ledger-border`, `--ledger-primary`, `--ledger-primary-text`, `--ledger-secondary-text`, `--ledger-bg-card`, `--ledger-danger`, `--danger-color`, `--gray-800`, `--error-50`, `--error-700`) dengan kontras WCAG AA di light & dark mode.
-- **MONO-UI-08**: Perbaiki tabrakan `body` background light/dark (L133 vs L553), hapus gradien mati `.public-ledger-header` biru, pangkas `backdrop-filter: blur(...)` agar sesuai batas dosis (modal backdrop saja), hilangkan ambient `box-shadow` berlebih, dan hentikan animasi loop `pulseDirty`.
-- **MONO-UI-09**: Tambahkan aturan basis `cursor: pointer` / `cursor: not-allowed`, pastikan seluruh `:focus-visible` memiliki indikator fokus 2px tegas, dan penuhi target sentuh `min-height: 44px` di layar mobile (`<= 640px`).
-- **MONO-UI-10**: Perbaiki duplikasi definisi `.admin-skeleton-line` / `.admin-skeleton-badge` dan tingkatkan kontras `--text-muted`, teks status sukses/error/warning, placeholder dark mode, dan footer `success/page.tsx`.
+### Phase 61 — Public Form Branching, Circular Radio Controls & Real-Time Feedback
+- **UX-FIX-08**: Ubah indikator `.radio-custom` dan `::after` menjadi lingkaran penuh (`border-radius: 9999px`) agar sesuai teks `"Pilih salah satu opsi yang sesuai."` (checkbox tetap kotak), dan pastikan label radio terpilih tetap kontras penuh (`var(--public-text)`), tidak meredup abu-abu.
+- **UX-FIX-09**: Pada `AttendanceForm.tsx`, bersihkan banner alert atas (`error`) seketika begitu seluruh error pada langkah aktif sudah teratasi saat pengguna mengubah jawaban.
+- **UX-FIX-10**: Perbaiki target fokus saat validasi gagal agar fokus diarahkan ke `<fieldset>` pertanyaan (`tabIndex={-1}`), bukan ke salah satu kartu radio yang belum dipilih sehingga tidak memberi kesan seolah `Eksternal` tersorot.
+- **UX-FIX-11**: Hindari lompatan mundur progress `LANGKAH 01 / 02` (50%) → `LANGKAH 01 / 03` (33%): tampilkan indikator jujur saat cabang bersyarat berikutnya belum ditentukan (`Langkah 01 · Bersyarat` + catatan singkat), tampilkan rasio pasti setelah pilihan cabang dibuat, tambahkan deskripsi bantu ringkas di kartu `Internal`/`Eksternal` untuk form presensi, dan isi ruang kosong kiri footer navigasi dengan reassurance tenang (`Perkiraan ±1 menit`).
 
-### Component Remediation & Accessibility
-- **MONO-UI-11**: Refactor `AdminFormSubmissions.tsx` — hapus gradien AI `#4f46e5 -> #7c3aed`, ikon Sparkles, badge `"Baru"`, warna hardcoded `#fff`/`#fef2f2`/`#991b1b`/teal/sky/purple, pindahkan inline style ke CSS classes, turunkan heading `<h1>` di `MarkdownRenderer` menjadi `<h2>`, tambahkan `role="tablist"`/`role="tab"`/`aria-selected`/`role="tabpanel"`, tampilkan error refetch saat `data` sudah ada, tambahkan `Escape` pada modal, dan bungkus `<main>`.
-- **MONO-UI-12**: Refactor `AdminUsersManagement.tsx` — pindahkan inline style ke CSS classes, tambahkan `<label>` terlihat untuk semua input, tambahkan `role="dialog"`/`aria-modal`/`aria-labelledby`/`Escape` pada modal, tambahkan loading skeleton & empty state, hapus fallback URL hardcoded `https://form.ppkasn.id`, dan tambahkan `.forms-mobile-nav`.
-- **MONO-UI-13**: Refactor `AdminFormsList.tsx` & `AdminTable.tsx` — tambahkan `catch` pada `loadForms()`, pisahkan error state dari empty state, tambahkan `Escape` pada modal, ganti subtitle `"Seminar Evaluasi CPNS"` dengan label umum, bersihkan panah dekoratif & tambahkan `aria-hidden="true"` pada SVG dekoratif.
-- **MONO-UI-14**: Refactor `AdminFormEditor.tsx`, `AdminFormPreviewPage.tsx`, `AdminFormPreview.tsx`, dan `FormAnalyticsView.tsx` — tambahkan `<main>` & `<h1>` di editor, hapus emoji `⚡` & fake macOS traffic-light dots + `↗`, perbaiki state loading/error editor, tambahkan `aria-controls` & arrow-key pada step tabs, dan pindahkan inline style `FormAnalyticsView` ke CSS classes dengan paritas dark mode.
-- **MONO-UI-15**: Perbaiki `PublicFormPage.tsx`, `PublicFormShell.tsx`, `src/app/success/page.tsx`, `SearchableSelect.tsx`, dan `ThemeToggle.tsx` — bungkus `<main>`, perbaiki kontras footer `/success`, tambahkan `aria-controls` & `aria-activedescendant` di `SearchableSelect`, serta hindari mismatch state awal `ThemeToggle`.
+### Phase 62 — Editorial Hierarchy, Brand Cohesion & Admin UX Polish
+- **UX-FIX-12**: Satukan hierarki visual editorial di `globals.css`: simpan bobot hitam pekat utama untuk CTA (`LANJUT` / `KIRIM`), redam badge `LANGKAH` menjadi chip netral, padatkan header publik sedikit & tingkatkan keterbacaan `garuda.png`, satukan radius tombol/badge/track, hapus kotak abu-abu bersarang berlebih serta `box-shadow: 0 1px 3px` tersisa (L9666 & L9695), dan beri varian `monochrome` pada `FormLogo` untuk footer publik/auth.
+- **UX-FIX-13**: Ganti `window.confirm(...)` native di `AdminFormEditor.tsx` dengan dialog konfirmasi Editorial Monochrome (`role="dialog"`, `aria-modal`, `Escape`).
+- **UX-FIX-14**: Hapus `console.error` tersisa di `AdminTable.tsx`, pindahkan inline style di `FormAnalyticsView.tsx` dan `AdminFormPreviewPage.tsx` ke CSS classes, tambahkan `.forms-mobile-nav` pada `FormAnalyticsView.tsx`, dan tambahkan `aria-pressed` pada toggle mode preview/device.
 
-### Verification
-- **MONO-UI-16**: Perbarui test regresi di `src/app/globals.test.ts` (dan tambahkan asersi antislop-ui), lulus `npm test`, `npm run lint`, `npx tsc --noEmit --pretty false`, `npm run build`, serta jalankan Smart Container Rebuild Protocol bila Docker aktif.
+### Phase 63 — Verification, Container Rebuild & Live Re-Audit
+- **UX-FIX-15**: Lulus `npm test`, `npm run lint`, `npx tsc --noEmit --pretty false`, `npm run build`, jalankan Smart Container Rebuild Protocol (`app` & `worker` -> `GET /api/health` ok), lalu jalankan ulang Playwright live probe + tangkapan layar pada desktop, mobile, dan dark mode untuk membuktikan semua bug telah hilang.

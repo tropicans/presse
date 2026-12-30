@@ -147,9 +147,9 @@ export default function AdminFormPreviewPage({ formId, initialForm, initialDevic
     <div className="editorial-preview-page-shell">
       <header className="editorial-preview-page-topbar">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <FormLogo size={18} />
-            <p className="forms-dashboard-overline" style={{ margin: 0 }}>Form Pratinjau</p>
+          <div className="preview-overline-row">
+            <FormLogo size={18} monochrome />
+            <p className="forms-dashboard-overline preview-overline-tight">Form Pratinjau</p>
           </div>
           <h1>Pratinjau tab baru</h1>
           <div className="editorial-preview-page-status-row">
@@ -206,6 +206,7 @@ export default function AdminFormPreviewPage({ formId, initialForm, initialDevic
               className="editorial-preview-toolbar-btn"
               onClick={() => setPreviewMode((current) => current === 'draft' ? 'saved' : 'draft')}
               disabled={!hasDraftSnapshot}
+              aria-pressed={usingDraftSnapshot}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 7h16" />
@@ -219,6 +220,7 @@ export default function AdminFormPreviewPage({ formId, initialForm, initialDevic
             <button
               type="button"
               className={`editorial-preview-device-btn ${deviceMode === 'desktop' ? 'active' : ''}`}
+              aria-pressed={deviceMode === 'desktop'}
               onClick={() => setDeviceMode('desktop')}
             >
               Desktop
@@ -226,6 +228,7 @@ export default function AdminFormPreviewPage({ formId, initialForm, initialDevic
             <button
               type="button"
               className={`editorial-preview-device-btn ${deviceMode === 'mobile' ? 'active' : ''}`}
+              aria-pressed={deviceMode === 'mobile'}
               onClick={() => setDeviceMode('mobile')}
             >
               Mobile

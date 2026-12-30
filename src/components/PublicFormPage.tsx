@@ -16,7 +16,7 @@ export default function PublicFormPage({ form }: PublicFormPageProps) {
     <div className="page-wrapper public-ledger-page">
       <header className="public-ledger-topbar">
         <Link href="/f/attendance-template" className="public-ledger-brand">
-          <FormLogo size="sm" />
+          <FormLogo size="sm" monochrome />
           <div>
             <strong>Form</strong>
             <span>Portal pengisian</span>
@@ -31,11 +31,13 @@ export default function PublicFormPage({ form }: PublicFormPageProps) {
           <p className="header-subtitle">
             Form yang Anda cari tidak tersedia atau belum dipublikasikan.
           </p>
+        </div>
+        <div className="form-body public-ledger-body public-ledger-recovery-body">
           <Link
             href="/f/attendance-template"
             className="public-retry-btn public-ledger-retry-btn"
           >
-            Buka Form
+            Buka Daftar Hadir
           </Link>
         </div>
       </main>

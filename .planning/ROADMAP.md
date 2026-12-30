@@ -1,18 +1,19 @@
 # Project Roadmap
 
-## Current Milestone: v2.4 — Editorial Monochrome Unification & antislop-ui Remediation
+## Current Milestone: v2.5 — UX Audit Remediation & Interaction Polish
 
-**Goal:** Menyatukan seluruh 12 halaman dan komponen Form ke satu arah Editorial Minimalist Monochrome (`DESIGN.md`) dan memperbaiki seluruh temuan audit `antislop-ui` (HIGH, MEDIUM, LOW).
+**Goal:** Memperbaiki seluruh temuan audit `/uxaudit` (runtime, kontras mode gelap, halaman status/recovery, alur form publik & radio, hierarki visual editorial, bug HiDPI tanda tangan, serta konsistensi komponen admin) dengan pendekatan *reproducing tests first*, validasi penuh, rebuild Docker, dan verifikasi ulang Playwright live.
 
 ### Phases
-- [x] **Phase 54:** Design Direction, Root `DESIGN.md`, Font Migration & Asset Cleanup (`MONO-UI-01..03`)
-- [x] **Phase 55:** Navigation Integrity, Broken Controls & Invite CTA Fix (`MONO-UI-04..06`)
-- [x] **Phase 56:** `globals.css` Token Unification, Contrast AA & Slop Removal (`MONO-UI-07..10`)
-- [x] **Phase 57:** Component Remediation — Submissions, Users, Forms, Editor, Preview, Analytics & Public Pages (`MONO-UI-11..15`)
-- [x] **Phase 58:** Verification, Regression Tests & Container Health (`MONO-UI-16`)
+- [x] **Phase 59:** Reproducing Tests First — RED Phase (`UX-FIX-01`)
+- [x] **Phase 60:** Dark Mode, Status Pages, Auth Hydration & Signature HiDPI Fixes (`UX-FIX-02..07`)
+- [x] **Phase 61:** Public Form Branching, Circular Radio Controls & Real-Time Validation (`UX-FIX-08..11`)
+- [x] **Phase 62:** Editorial Hierarchy, Brand Cohesion & Admin UX Polish (`UX-FIX-12..14`)
+- [x] **Phase 63:** Validation, Smart Container Rebuild & Live Playwright Re-Verification (`UX-FIX-15`)
 
 ## Completed Milestones
 
+- [Milestone v2.4: Editorial Monochrome Unification & antislop-ui Remediation (Shipped: 2026-12-30, `7a2b809`)](REQUIREMENTS.md) — Phases 54-58
 - [Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)](milestones/v2.3-ROADMAP.md) — Phases 46-53
 - [Milestone v2.2: Agreement & Terms Checkbox Field Support (Shipped: 2026-10-01)](milestones/v2.2-ROADMAP.md) — Phases 41-45
 - [Milestone v2.1: Admin Invitation System & Google OAuth Access Delegation (Shipped: 2026-09-28)](milestones/v2.1-ROADMAP.md) — Phases 37-40

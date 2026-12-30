@@ -167,6 +167,7 @@ export default function AdminFormEditor({ formId }: Props) {
   const [highlightedFieldId, setHighlightedFieldId] = useState<string | null>(null)
   const [autoNewStepOnAdd, setAutoNewStepOnAdd] = useState(false)
   const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
+  const [pendingNavigationHref, setPendingNavigationHref] = useState<string | null>(null)
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null)
 
   const handleInsertDescriptionFormatting = (format: 'bold' | 'list' | 'ordered') => {
@@ -312,12 +313,21 @@ export default function AdminFormEditor({ formId }: Props) {
     }
   }, [isDirty])
 
+  useEffect(() => {
+    if (!pendingNavigationHref) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPendingNavigationHref(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingNavigationHref])
+
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (isDirty) {
       e.preventDefault()
-      if (window.confirm('Perubahan belum disimpan. Apakah Anda yakin ingin meninggalkan halaman ini?')) {
-        router.push(href)
-      }
+      setPendingNavigationHref(href)
     }
   }
 
@@ -2010,6 +2020,45 @@ export default function AdminFormEditor({ formId }: Props) {
           </section>
         </div>
       </main>
+
+      {pendingNavigationHref && (
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPendingNavigationHref(null)
+            }
+          }}
+        >
+          <div className="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="unsaved-nav-modal-title">
+            <div className="admin-modal-head">
+              <h3 id="unsaved-nav-modal-title">Perubahan Belum Disimpan</h3>
+              <p>Perubahan yang belum disimpan akan hilang jika Anda meninggalkan halaman ini.</p>
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-link-btn"
+                onClick={() => setPendingNavigationHref(null)}
+              >
+                Tetap di Editor
+              </button>
+              <button
+                type="button"
+                className="admin-delete-confirm-btn"
+                onClick={() => {
+                  const target = pendingNavigationHref
+                  setPendingNavigationHref(null)
+                  router.push(target)
+                }}
+              >
+                Tinggalkan Halaman
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

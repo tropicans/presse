@@ -357,10 +357,8 @@ html[data-theme='dark'] .public-ledger-topbar,
 html[data-theme='dark'] .public-ledger-card,
 html[data-theme='dark'] .public-ledger-success-card,
 html[data-theme='dark'] .public-ledger-success-summary-card,
-html[data-theme='dark'] .public-ledger-page .form-step-shell,
 html[data-theme='dark'] .public-ledger-page .quiz-question-card,
 html[data-theme='dark'] .public-ledger-page .signature-container,
-html[data-theme='dark'] .public-ledger-page .form-navigation-shell,
 html[data-theme='dark'] .editorial-form-editor-topbar,
 html[data-theme='dark'] .editorial-form-editor-sidebar,
 html[data-theme='dark'] .editorial-form-editor-panel,
@@ -560,7 +558,6 @@ html[data-theme='dark'] .forms-dashboard-mode-chip,
 html[data-theme='dark'] .forms-dashboard-status-chip.archived,
 html[data-theme='dark'] .forms-dashboard-status-chip.draft,
 html[data-theme='dark'] .public-ledger-chip,
-html[data-theme='dark'] .public-ledger-success-card .success-icon svg,
 html[data-theme='dark'] .admin-breadcrumb-link {
   color: #fafafa;
 }
@@ -579,19 +576,30 @@ html[data-theme='dark'] .public-ledger-page .form-error {
 @media (max-width: 960px) {
   .theme-toggle {
     right: 16px;
-    bottom: 82px;
+    bottom: 16px;
     z-index: 1050;
+    min-height: 44px;
+    height: auto;
+  }
+
+  body:has(.forms-mobile-nav) .theme-toggle {
+    bottom: 82px;
   }
 }
 
 @media (max-width: 640px) {
   .theme-toggle {
     right: 14px;
-    bottom: 82px;
+    bottom: 16px;
     z-index: 1050;
     min-height: 44px;
+    height: auto;
     padding: 0 14px;
     font-size: 0.82rem;
+  }
+
+  body:has(.forms-mobile-nav) .theme-toggle {
+    bottom: 82px;
   }
 }
 
@@ -914,6 +922,11 @@ html {
   margin: 0;
 }
 
+.form-fieldset:focus {
+  outline: 2px solid var(--public-primary, var(--primary-900));
+  outline-offset: 4px;
+}
+
 .form-label {
   font-family: var(--font-family);
   font-size: 0.95rem;
@@ -1111,7 +1124,7 @@ html {
 .radio-custom {
   width: 16px;
   height: 16px;
-  border-radius: 0px !important;
+  border-radius: 9999px !important;
   border: 2px solid var(--text-primary);
   display: flex;
   align-items: center;
@@ -1129,7 +1142,7 @@ html {
   content: '';
   width: 8px;
   height: 8px;
-  border-radius: 0px !important;
+  border-radius: 9999px !important;
   background: var(--primary-900);
   opacity: 1;
 }
@@ -1351,6 +1364,7 @@ html {
 }
 
 .signature-pad-surface {
+  position: relative;
   padding: 4px;
   border: 1px solid var(--border-default);
   border-radius: 0px !important;
@@ -6443,7 +6457,7 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 .public-ledger-header {
   background: #09090b;
   color: #ffffff;
-  padding: 44px 36px 36px;
+  padding: 32px 32px 26px;
   text-align: center;
   position: relative;
   border-bottom: 4px solid #09090b;
@@ -6456,7 +6470,7 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 .public-ledger-logo {
   margin: 0 auto 16px;
   display: block;
-  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.25));
+  filter: brightness(1.25) contrast(1.08) drop-shadow(0 4px 14px rgba(0, 0, 0, 0.25));
   transition: transform 0.2s ease;
 }
 
@@ -6501,7 +6515,11 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 }
 
 .public-ledger-body {
-  padding: 30px 32px 34px;
+  padding: 28px 32px 32px;
+}
+
+.public-ledger-page .form-body.public-ledger-body {
+  padding: 28px 32px 32px;
 }
 
 .public-ledger-page .attendance-form {
@@ -6510,10 +6528,11 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 
 .public-ledger-page .form-step-shell {
   border: none;
-  border-radius: 22px;
-  padding: 18px 20px;
-  background: rgba(242, 244, 246, 0.88);
-  box-shadow: inset 0 0 0 1px rgba(194, 199, 207, 0.12);
+  border-bottom: 1px solid var(--public-border, rgba(0, 0, 0, 0.08));
+  border-radius: 0;
+  padding: 0 0 18px;
+  background: transparent;
+  box-shadow: none;
 }
 
 .public-ledger-page .form-step-progress {
@@ -6521,8 +6540,10 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 }
 
 .public-ledger-page .form-step-badge {
-  background: linear-gradient(135deg, var(--ledger-primary-900), var(--ledger-primary-fixed));
-  color: var(--white);
+  background: var(--public-panel-strong, #e4e4e7);
+  color: var(--public-text, #09090b);
+  border: 1px solid var(--public-border, rgba(0, 0, 0, 0.08));
+  border-radius: var(--radius-sm, 4px);
 }
 
 .public-ledger-page .form-step-bar {
@@ -6623,7 +6644,8 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 }
 
 .public-ledger-page .radio-input:checked ~ .radio-text {
-  color: var(--ledger-secondary);
+  color: var(--public-text);
+  font-weight: 600;
 }
 
 .public-ledger-page .signature-container {
@@ -6699,8 +6721,13 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 }
 
 .public-ledger-page .form-navigation-shell {
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 20px;
+  position: static;
+  background: transparent;
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid var(--public-border, rgba(0, 0, 0, 0.08));
+  box-shadow: none;
+  padding: 18px 0 0;
 }
 
 .public-ledger-page .form-navigation-title {
@@ -6726,11 +6753,14 @@ html[data-theme='dark'] .submissions-dashboard-participant-chip.internal {
 }
 
 .public-ledger-success-card .success-icon {
-  background: rgba(19, 161, 142, 0.16);
+  background: #09090b;
+  color: #ffffff;
+  border: 1px solid #09090b;
 }
 
 .public-ledger-success-card .success-icon svg {
-  color: var(--ledger-primary-900);
+  color: inherit;
+  stroke: currentColor;
 }
 
 .public-ledger-success-card .public-ledger-eyebrow {
@@ -6853,33 +6883,82 @@ html[data-theme='dark'] .public-ledger-header .header-subtitle {
 }
 
 .public-ledger-brand-mark,
-.public-ledger-page .form-step-badge,
 .public-ledger-page .form-step-bar-fill {
   background: var(--public-primary);
   color: var(--public-card);
 }
 
 html[data-theme='dark'] .public-ledger-brand-mark,
-html[data-theme='dark'] .public-ledger-page .form-step-badge,
 html[data-theme='dark'] .public-ledger-page .form-step-bar-fill {
   background: var(--public-primary);
   color: var(--public-card);
 }
 
-.public-ledger-chip,
-.public-ledger-success-card .success-icon {
+.public-ledger-page .form-step-badge {
+  background: var(--public-panel-strong);
+  color: var(--public-text);
+  border: 1px solid var(--public-border);
+  border-radius: var(--radius-sm, 4px);
+}
+
+html[data-theme='dark'] .public-ledger-page .form-step-badge {
+  background: var(--public-panel-strong);
+  color: var(--public-text);
+  border: 1px solid var(--public-border);
+}
+
+.public-ledger-chip {
   background: var(--public-primary-soft);
   color: var(--public-text);
   border: 1px solid var(--public-border);
 }
 
-.public-ledger-page .form-step-shell,
+.public-ledger-success-card .success-icon {
+  background: #09090b;
+  color: #ffffff;
+  border: 1px solid #09090b;
+}
+
+html[data-theme='dark'] .public-ledger-success-card .success-icon {
+  background: #fafafa;
+  color: #09090b;
+  border: 1px solid #fafafa;
+}
+
+.public-ledger-success-card .success-icon svg {
+  stroke: currentColor;
+  color: inherit;
+}
+
+html[data-theme='dark'] .public-ledger-success-card .success-icon svg {
+  stroke: currentColor;
+  color: #09090b;
+}
+
 .public-ledger-page .quiz-question-card,
 .public-ledger-page .signature-container,
-.public-ledger-page .form-navigation-shell,
 .public-ledger-success-summary-card {
   background: var(--public-panel);
   box-shadow: inset 0 0 0 1px var(--public-border);
+}
+
+.public-ledger-page .form-step-shell {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-bottom: 1px solid var(--public-border);
+  border-radius: 0;
+  padding: 0 0 18px;
+}
+
+.public-ledger-page .form-navigation-shell {
+  position: static;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-top: 1px solid var(--public-border);
+  border-radius: 0;
+  padding: 18px 0 0;
 }
 
 .public-ledger-page .form-input,
@@ -6911,12 +6990,16 @@ html[data-theme='dark'] .public-ledger-page .form-step-bar-fill {
 .public-ledger-page .radio-label:has(.radio-input:checked) {
   background: var(--public-panel-strong);
   color: var(--public-text);
-  box-shadow: inset 0 0 0 1px var(--public-primary);
+  box-shadow: inset 0 0 0 1.5px var(--public-primary);
 }
 
 .public-ledger-page .radio-input:checked + .radio-custom {
   border-color: var(--public-primary);
   background: var(--public-primary);
+}
+
+.public-ledger-page .radio-input:checked + .radio-custom::after {
+  background: var(--public-card);
 }
 
 /* Standardized Monochrome Form Action Buttons */
@@ -6927,8 +7010,8 @@ html[data-theme='dark'] .public-ledger-page .form-step-bar-fill {
   background: #09090b !important;
   color: #ffffff !important;
   border: 1px solid #000000 !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
-  border-radius: 12px !important;
+  box-shadow: none !important;
+  border-radius: var(--radius-md, 6px) !important;
   font-weight: 700 !important;
 }
 
@@ -6939,7 +7022,7 @@ html[data-theme='dark'] .public-ledger-success-link {
   background: #fafafa !important;
   color: #09090b !important;
   border: 1px solid #ffffff !important;
-  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
 }
 
 .public-ledger-page .submit-btn:hover:not(:disabled),
@@ -6948,7 +7031,7 @@ html[data-theme='dark'] .public-ledger-success-link {
 .public-ledger-success-link:hover {
   transform: translateY(-1px) !important;
   background: #27272a !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12) !important;
+  box-shadow: none !important;
 }
 
 html[data-theme='dark'] .public-ledger-page .submit-btn:hover:not(:disabled),
@@ -6956,7 +7039,7 @@ html[data-theme='dark'] .public-ledger-page .signature-apply-btn:hover,
 html[data-theme='dark'] .public-ledger-page .public-ledger-retry-btn:hover,
 html[data-theme='dark'] .public-ledger-success-link:hover {
   background: #e4e4e7 !important;
-  box-shadow: 0 6px 18px rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
 }
 
 .public-ledger-page .submit-btn:active:not(:disabled),
@@ -6985,7 +7068,7 @@ html[data-theme='dark'] .public-ledger-success-link:hover {
   color: var(--public-text) !important;
   border: 1px solid var(--public-border) !important;
   box-shadow: none !important;
-  border-radius: 12px !important;
+  border-radius: var(--radius-md, 6px) !important;
   font-weight: 600 !important;
 }
 
@@ -7021,16 +7104,6 @@ html[data-theme='dark'] .public-ledger-success-link:hover {
 .theme-toggle:focus-visible {
   outline: 3px solid var(--public-focus) !important;
   outline-offset: 3px !important;
-}
-
-html[data-theme='dark'] .theme-toggle {
-  border-color: rgba(142, 197, 232, 0.22);
-  background: rgba(11, 23, 34, 0.94);
-  color: #EDF6FC;
-}
-
-html[data-theme='dark'] .theme-toggle:hover {
-  background: rgba(22, 43, 61, 0.98);
 }
 
 /* ===================== ENTRY SUITE ===================== */
@@ -7338,6 +7411,7 @@ html[data-theme='dark'] .home-suite-shortcut-card {
   letter-spacing: -0.025em;
   color: var(--text-primary);
   line-height: 1.2;
+  text-wrap: balance;
 }
 
 .admin-login-subtitle {
@@ -8159,6 +8233,10 @@ html[data-theme='dark'] .entry-suite-primary-btn {
     padding-inline: 20px;
   }
 
+  .public-ledger-page .form-body.public-ledger-body {
+    padding: 22px 20px 26px;
+  }
+
   .entry-suite-page {
     padding-inline: 16px;
     padding-top: 16px;
@@ -8818,6 +8896,18 @@ html[data-theme='dark'] .admin-skeleton-card {
     grid-template-columns: 1fr;
     padding: 20px 20px 88px !important;
   }
+
+  .analytics-shell {
+    padding-bottom: 96px;
+  }
+
+  .admin-modal-backdrop {
+    padding-bottom: 96px;
+  }
+
+  .admin-modal-card {
+    max-height: calc(100vh - 120px);
+  }
 }
 
 /* ===================== ADMIN BULK ACTIONS & MOBILE EDITOR OPTIMIZATION ===================== */
@@ -9009,17 +9099,6 @@ select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--ledger-primary-fixed);
   outline-offset: 2px;
-}
-
-/* Responsive adjustment for floating theme toggle on small screens */
-@media (max-width: 640px) {
-  .theme-toggle {
-    right: 12px;
-    bottom: 12px;
-    min-height: 40px;
-    padding: 0 12px;
-    font-size: 0.8rem;
-  }
 }
 
 .mobile-preview-toggle-btn {
@@ -9648,7 +9727,7 @@ html[data-theme='dark'] .public-ledger-header .form-description-list {
 
 .admin-desc-tool-btn {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   font-size: 0.76rem;
   font-family: var(--font-family);
   font-weight: 600;
@@ -9663,7 +9742,8 @@ html[data-theme='dark'] .public-ledger-header .form-description-list {
 .admin-desc-tool-btn:hover {
   background: var(--bg-surface, #ffffff);
   color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-color: var(--border-default);
+  box-shadow: none;
 }
 
 .admin-desc-tabs {
@@ -9677,7 +9757,7 @@ html[data-theme='dark'] .public-ledger-header .form-description-list {
 
 .admin-desc-tab {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   font-size: 0.76rem;
   font-family: var(--font-family);
   font-weight: 500;
@@ -9692,7 +9772,8 @@ html[data-theme='dark'] .public-ledger-header .form-description-list {
   background: var(--bg-surface, #ffffff);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  border-color: var(--border-default);
+  box-shadow: none;
 }
 
 .editorial-form-editor-shell .admin-builder-description-textarea {
@@ -10988,4 +11069,116 @@ html[data-theme='dark'] .users-btn-danger-solid {
 .admin-skeleton-line,
 .admin-skeleton-badge {
   animation: ui-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Milestone v2.5 Utility & Editorial Hierarchy Classes */
+.form-logo-monochrome {
+  filter: grayscale(1) contrast(1.08);
+}
+
+.public-ledger-recovery-body {
+  display: flex;
+  justify-content: center;
+  padding: 28px 24px 32px;
+}
+
+.signature-pad-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 0.875rem;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.form-step-branch-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--public-muted, var(--text-secondary));
+}
+
+.form-navigation-shell .form-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.public-ledger-page .form-navigation .submit-btn {
+  width: auto;
+  min-width: 160px;
+}
+
+.form-navigation-hint {
+  margin-right: auto;
+  font-size: 0.8rem;
+  color: var(--public-muted, var(--text-secondary));
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .public-ledger-page .form-step-bar {
+    flex: none;
+    width: 100%;
+  }
+
+  .form-navigation-hint {
+    margin-right: 0;
+  }
+
+  .public-ledger-page .form-navigation .submit-btn {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .public-ledger-page,
+  .public-ledger-success-page {
+    padding-bottom: 84px;
+  }
+}
+
+.radio-text-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.radio-option-hint {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--public-muted, var(--text-secondary));
+  margin-top: 2px;
+}
+
+.analytics-skeleton-title {
+  height: 36px;
+  width: 60%;
+}
+
+.analytics-skeleton-card {
+  height: 120px;
+}
+
+.analytics-retry-wrap {
+  margin-top: 16px;
+}
+
+.preview-overline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.preview-overline-tight {
+  margin: 0;
 }

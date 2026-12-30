@@ -47,7 +47,7 @@ export default function AdminInviteClaim({
           {/* Header */}
           <div className="admin-login-header">
             <div className="admin-login-brand">
-              <FormLogo size={28} />
+              <FormLogo size={28} monochrome />
               <span className="admin-login-brand-name">Form</span>
             </div>
             <span className="admin-login-badge">UNDANGAN ADMIN</span>
@@ -72,9 +72,13 @@ export default function AdminInviteClaim({
                     </svg>
                   </div>
                   <div className="admin-login-alert-content">
-                    <strong>Masa Berlaku Habis (48 Jam)</strong>
+                    <strong>
+                      {inviteInfo.isExpired ? 'Masa Berlaku Habis (48 Jam)' : 'Tautan Tidak Valid'}
+                    </strong>
                     <p>
-                      Setiap tautan undangan hanya berlaku selama 48 jam demi keamanan. Silakan hubungi Superadmin Anda untuk meminta tautan baru.
+                      {inviteInfo.isExpired
+                        ? 'Setiap tautan undangan hanya berlaku selama 48 jam demi keamanan. Silakan hubungi Superadmin Anda untuk meminta tautan baru.'
+                        : 'Tautan ini tidak memiliki token yang valid, salah ketik, telah dicabut, atau sudah pernah digunakan. Silakan hubungi Superadmin Anda untuk meminta tautan baru.'}
                     </p>
                   </div>
                 </div>

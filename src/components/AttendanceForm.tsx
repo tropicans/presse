@@ -85,6 +85,27 @@ function getDisplayLabel(
   return field.label
 }
 
+function getParticipantTypeHint(field: FormField, option: string): string | null {
+  const normalizedName = field.name.trim().toLowerCase()
+  const normalizedLabel = field.label.trim().toLowerCase()
+  const isParticipantTypeField = normalizedName === 'participanttype'
+    || normalizedLabel.includes('tipe peserta')
+
+  if (!isParticipantTypeField) {
+    return null
+  }
+
+  if (sameChoice(option, 'Internal')) {
+    return 'Pegawai / peserta internal instansi'
+  }
+
+  if (sameChoice(option, 'Eksternal')) {
+    return 'Tamu, penguji, atau instansi lain'
+  }
+
+  return null
+}
+
 function buildSteps(form: PublicFormDefinition, formData: Record<string, string>): RenderStep[] {
   const branching = form.settings.branching
 
@@ -228,9 +249,41 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
   const currentStep = steps[currentStepIndex] ?? steps[0]
   const isMultiStep = steps.length > 1
   const isLastStep = currentStepIndex >= steps.length - 1
-  const progressPercentage = isMultiStep
-    ? ((currentStepIndex + 1) / steps.length) * 100
-    : 100
+  const hasUnresolvedBranch = useMemo(() => {
+    if (!isMultiStep || !currentStep) {
+      return false
+    }
+
+    const branching = form.settings.branching
+    if (branching) {
+      const hasOptionalInternalStep = branching.steps.some((step) => step.id === 'internal-identity')
+      if (!hasOptionalInternalStep) {
+        return false
+      }
+
+      const branchFieldName = branching.participantTypeFieldName
+      const isBranchFieldOnCurrentStep = currentStep.fields.some(
+        (field) => field.name === branchFieldName
+      )
+      const isBranchFieldAnswered = Boolean((formData[branchFieldName] ?? '').trim())
+      return isBranchFieldOnCurrentStep && !isBranchFieldAnswered
+    }
+
+    const conditionalRoutes = form.settings.conditionalRoutes ?? []
+    if (conditionalRoutes.length === 0) {
+      return false
+    }
+
+    const routedFieldIds = new Set(conditionalRoutes.map((route) => route.fieldId))
+    return currentStep.fields.some(
+      (field) => routedFieldIds.has(field.id) && !(formData[field.name] ?? '').trim()
+    )
+  }, [currentStep, form.settings.branching, form.settings.conditionalRoutes, formData, isMultiStep])
+  const progressPercentage = hasUnresolvedBranch
+    ? 33
+    : isMultiStep
+      ? ((currentStepIndex + 1) / steps.length) * 100
+      : 100
   const firstCurrentStepFieldName = currentStep?.fields[0]?.name
   const visibleQuizQuestionNumbers = useMemo(() => {
     const entries = steps
@@ -250,7 +303,8 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
       ? CSS.escape(fieldName)
       : fieldName
 
-    return document.getElementById(fieldName)
+    return document.getElementById(`${fieldName}-group`)
+      ?? document.getElementById(fieldName)
       ?? document.getElementById(`${fieldName}-typed-signature`)
       ?? document.querySelector(`[name="${escapedName}"]`)
   }, [])
@@ -317,13 +371,25 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  const clearFieldError = (name: string) => {
+    if (!fieldErrors[name]) {
+      return
+    }
+
+    const nextErrors = { ...fieldErrors }
+    delete nextErrors[name]
+    setFieldErrors(nextErrors)
+
+    const activeFields = currentStep?.fields ?? form.fields
+    const hasRemainingStepError = activeFields.some((field) => Boolean(nextErrors[field.name]))
+    if (!hasRemainingStepError) {
+      setError(null)
+    }
+  }
+
   const handleFileUpload = async (field: FormField, file: File) => {
     setUploadingFieldId(field.id)
-    setFieldErrors((prev) => {
-      const next = { ...prev }
-      delete next[field.name]
-      return next
-    })
+    clearFieldError(field.name)
 
     try {
       const fd = new FormData()
@@ -475,12 +541,7 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
         }
         return next
       })
-      setFieldErrors((prev) => {
-        if (!prev[targetField.name]) return prev
-        const nextErrors = { ...prev }
-        delete nextErrors[targetField.name]
-        return nextErrors
-      })
+      clearFieldError(targetField.name)
     }
   }
 
@@ -507,41 +568,17 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
       }
       return next
     })
-    setFieldErrors((prev) => {
-      if (!prev[name]) {
-        return prev
-      }
-
-      const nextErrors = { ...prev }
-      delete nextErrors[name]
-      return nextErrors
-    })
+    clearFieldError(name)
   }
 
   const handleSignatureChange = (name: string, value: string | null) => {
     setFormData((prev) => ({ ...prev, [name]: value ?? '' }))
-    setFieldErrors((prev) => {
-      if (!prev[name]) {
-        return prev
-      }
-
-      const nextErrors = { ...prev }
-      delete nextErrors[name]
-      return nextErrors
-    })
+    clearFieldError(name)
   }
 
   const handleCheckboxChange = (name: string, checked: boolean) => {
     setFormData((prev) => ({ ...prev, [name]: checked ? 'true' : '' }))
-    setFieldErrors((prev) => {
-      if (!prev[name]) {
-        return prev
-      }
-
-      const nextErrors = { ...prev }
-      delete nextErrors[name]
-      return nextErrors
-    })
+    clearFieldError(name)
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -669,9 +706,16 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
     >
       {isMultiStep && currentStep && (
         <div className="form-step-shell">
-          <div className="form-step-progress" aria-label={`Langkah ${currentStepIndex + 1} dari ${steps.length}`}>
+          <div
+            className="form-step-progress"
+            aria-label={hasUnresolvedBranch
+              ? `Langkah ${currentStepIndex + 1} (jumlah langkah menyesuaikan pilihan)`
+              : `Langkah ${currentStepIndex + 1} dari ${steps.length}`}
+          >
             <span className="form-step-badge">
-              Langkah {String(currentStepIndex + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}
+              {hasUnresolvedBranch
+                ? `Langkah ${String(currentStepIndex + 1).padStart(2, '0')}`
+                : `Langkah ${String(currentStepIndex + 1).padStart(2, '0')} / ${String(steps.length).padStart(2, '0')}`}
             </span>
             <div className="form-step-bar" aria-hidden="true">
               <span
@@ -680,6 +724,11 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
               />
             </div>
           </div>
+          {hasUnresolvedBranch && (
+            <span className="form-step-branch-note">
+              Langkah berikutnya menyesuaikan pilihan Anda
+            </span>
+          )}
         </div>
       )}
 
@@ -708,6 +757,8 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
           return (
             <fieldset
               key={field.id}
+              id={`${field.name}-group`}
+              tabIndex={-1}
               className={`form-group form-fieldset ${field.type === 'likert' ? 'likert-fieldset' : ''} ${isQuizQuestion ? 'quiz-question-card' : ''}`}
             >
               <legend className={`form-label ${isQuizQuestion ? 'quiz-question-legend' : ''}`}>
@@ -768,6 +819,7 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
               >
                 {field.options.map((option: string) => {
                   const parsedOption = field.type === 'likert' ? parseLikertOption(option) : null
+                  const optionHint = field.type === 'radio' ? getParticipantTypeHint(field, option) : null
 
                   return (
                   <label
@@ -796,7 +848,15 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
                     ) : (
                       <>
                         <span className="radio-custom" />
-                        <span className="radio-text">{option}</span>
+                        <span className="radio-text">
+                          {option}
+                          {optionHint && (
+                            <>
+                              {' '}
+                              <span className="radio-option-hint">{optionHint}</span>
+                            </>
+                          )}
+                        </span>
                       </>
                     )}
                   </label>
@@ -855,12 +915,7 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
                 value={formData[field.name] ?? ''}
                 onChange={(val) => {
                   setFormData((prev) => ({ ...prev, [field.name]: val }))
-                  setFieldErrors((prev) => {
-                    if (!prev[field.name]) return prev
-                    const nextErrors = { ...prev }
-                    delete nextErrors[field.name]
-                    return nextErrors
-                  })
+                  clearFieldError(field.name)
                 }}
                 options={field.options}
                 required={field.required}
@@ -1217,6 +1272,18 @@ export default function AttendanceForm({ form }: AttendanceFormProps) {
 
       <div className="form-navigation-shell">
         <div className="form-navigation">
+          {isMultiStep && currentStepIndex === 0 && !isLastStep && (
+            <span className="form-navigation-hint">Perkiraan ±1 menit</span>
+          )}
+          {isMultiStep && currentStepIndex > 0 && (
+            <span className="form-navigation-hint">
+              {isLastStep
+                ? 'Langkah terakhir sebelum kirim'
+                : hasUnresolvedBranch
+                  ? `Langkah ${String(currentStepIndex + 1).padStart(2, '0')}`
+                  : `Langkah ${String(currentStepIndex + 1).padStart(2, '0')} dari ${String(steps.length).padStart(2, '0')}`}
+            </span>
+          )}
           {isMultiStep && currentStepIndex > 0 && (
             <button
               type="button"

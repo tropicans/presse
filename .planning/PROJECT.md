@@ -7,12 +7,13 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
-Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** in progress (Phases 54-58).
+Milestone **v2.5 UX Audit Remediation & Interaction Polish** in progress (Phases 59-63).
+Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** shipped (2026-12-30, commit `7a2b809`).
 Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
-Phases 1-53 completed across milestones v1.1 - v2.3.
+Phases 1-58 completed across milestones v1.1 - v2.4.
 
 ## Next Milestone Goals
-Complete Milestone v2.4: unify all 12 pages and components under root `DESIGN.md` (Editorial Minimalist Monochrome) and resolve all `antislop-ui` audit findings.
+Complete Milestone v2.5: fix all live `/uxaudit` findings (dark-mode contrast, status/recovery pages, React hydration `#418`, `/admin/invite` copy, `SignaturePad` HiDPI bug, public form branching/radio/feedback flow, editorial visual hierarchy, and admin UX polish) using reproducing tests first, then subagent fixes, validation, Docker rebuild, and live Playwright re-verification.
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>

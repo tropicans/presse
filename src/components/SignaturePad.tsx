@@ -15,6 +15,7 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
   const onSignatureChangeRef = useRef(onSignatureChange)
   const [typedSignature, setTypedSignature] = useState('')
   const [textError, setTextError] = useState<string | null>(null)
+  const [hasInk, setHasInk] = useState(false)
 
   useEffect(() => {
     onSignatureChangeRef.current = onSignatureChange
@@ -44,7 +45,7 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
 
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      ctx.scale(ratio, ratio)
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     }
 
     if (signaturePadRef.current) {
@@ -75,14 +76,26 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
       return
     }
 
+    const container = canvas.parentElement
+    const width = canvas.clientWidth || container?.clientWidth || 0
+    const height = 140
+
+    if (width <= 0) {
+      return
+    }
+
+    const ratio = Math.max(window.devicePixelRatio || 1, 1)
+
     signaturePad.clear()
+    context.setTransform(ratio, 0, 0, ratio, 0, 0)
     context.fillStyle = '#ffffff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillRect(0, 0, width, height)
     context.fillStyle = '#111827'
     context.textAlign = 'center'
     context.textBaseline = 'middle'
     context.font = 'italic 28px Georgia, serif'
-    context.fillText(value, canvas.width / 2, canvas.height / 2)
+    context.fillText(value, width / 2, height / 2)
+    setHasInk(true)
     setTextError(null)
     onSignatureChangeRef.current(canvas.toDataURL('image/png'))
   }, [typedSignature])
@@ -100,6 +113,7 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
 
     const handleEndStroke = () => {
       if (signaturePadRef.current && !signaturePadRef.current.isEmpty()) {
+        setHasInk(true)
         onSignatureChangeRef.current(signaturePadRef.current.toDataURL('image/png'))
       }
     }
@@ -123,6 +137,7 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
       signaturePadRef.current.clear()
       onSignatureChangeRef.current(null)
     }
+    setHasInk(false)
     setTypedSignature('')
     setTextError(null)
   }
@@ -130,6 +145,11 @@ export default function SignaturePad({ inputId, onSignatureChange, ariaDescribed
   return (
     <div className="signature-container">
       <div className="signature-pad-surface">
+        {!hasInk && (
+          <span className="signature-pad-hint" aria-hidden="true">
+            Gambar tanda tangan di sini
+          </span>
+        )}
         <canvas
           ref={canvasRef}
           className="signature-canvas"

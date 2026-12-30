@@ -1,75 +1,18 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { signIn } from 'next-auth/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSession } from 'next-auth/react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { signIn, useSession } from 'next-auth/react'
+import { Suspense, useEffect, useState } from 'react'
 import FormLogo from '@/components/FormLogo'
 
-export default function AdminLoginPage() {
-  const router = useRouter()
-  const { status } = useSession()
-  const attemptedAutoSignInRef = useRef(false)
-  const [loading, setLoading] = useState(false)
-
-  const authQuery = useMemo(() => {
-    if (typeof window === 'undefined') {
-      return {
-        callbackUrl: '/admin/forms',
-        error: '',
-      }
-    }
-
-    const params = new URLSearchParams(window.location.search)
-
-    return {
-      callbackUrl: params.get('callbackUrl') || '/admin/forms',
-      error: params.get('error') || '',
-    }
-  }, [])
-
-  useEffect(() => {
-    if (status === 'authenticated') {
-      router.replace('/admin/forms')
-    }
-  }, [router, status])
-
-  useEffect(() => {
-    if (status !== 'unauthenticated' || authQuery.error || attemptedAutoSignInRef.current) {
-      return
-    }
-
-    attemptedAutoSignInRef.current = true
-    void signIn('google', { callbackUrl: authQuery.callbackUrl })
-  }, [authQuery.callbackUrl, authQuery.error, status])
-
-  const handleSignIn = async () => {
-    setLoading(true)
-
-    try {
-      await signIn('google', { callbackUrl: authQuery.callbackUrl })
-    } catch {
-      setLoading(false)
-    }
-  }
-
-  const isAccessDenied = authQuery.error === 'AccessDenied'
-  const isRedirectingToGoogle = loading || (status === 'unauthenticated' && !authQuery.error)
-  const title = isAccessDenied
-    ? 'Akses admin ditolak untuk akun ini'
-    : 'Masuk ke admin dengan Google'
-  const subtitle = isAccessDenied
-    ? 'Gunakan akun Google yang terdaftar sebagai admin.'
-    : 'Anda akan diarahkan ke login Google.'
-  const buttonLabel = isRedirectingToGoogle ? 'Mengarahkan ke Google...' : 'Masuk dengan akun Google lain'
-
+function AdminLoginFallback() {
   return (
     <main className="admin-login-layout">
       <div className="admin-login-container">
         <div className="admin-login-card">
           <div className="admin-login-header">
             <div className="admin-login-brand">
-              <FormLogo size={28} />
+              <FormLogo size={28} monochrome />
               <span className="admin-login-brand-name">Form</span>
             </div>
             <span className="admin-login-badge">PORTAL ADMIN</span>
@@ -77,6 +20,70 @@ export default function AdminLoginPage() {
 
           <div className="admin-login-body">
             <div className="admin-login-title-group">
+              {/* text-wrap: balance via .admin-login-title */}
+              <h1 className="admin-login-title">Masuk ke admin dengan Google</h1>
+              <p className="admin-login-subtitle">Memuat halaman login...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+function AdminLoginContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { status } = useSession()
+  const [loading, setLoading] = useState(false)
+
+  const callbackUrl = searchParams.get('callbackUrl') || '/admin/forms'
+  const error = searchParams.get('error') || ''
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      router.replace('/admin/forms')
+    }
+  }, [router, status])
+
+  const handleSignIn = async () => {
+    setLoading(true)
+
+    try {
+      await signIn('google', { callbackUrl })
+    } catch {
+      setLoading(false)
+    }
+  }
+
+  const isAccessDenied = error === 'AccessDenied'
+  const title = isAccessDenied
+    ? 'Akses admin ditolak untuk akun ini'
+    : 'Masuk ke admin dengan Google'
+  const subtitle = isAccessDenied
+    ? 'Gunakan akun Google yang terdaftar sebagai admin.'
+    : 'Masuk menggunakan akun Google yang terdaftar sebagai pengelola.'
+  const buttonLabel = loading
+    ? 'Mengarahkan ke Google...'
+    : isAccessDenied
+      ? 'Masuk dengan akun Google lain'
+      : 'Masuk dengan Google'
+
+  return (
+    <main className="admin-login-layout">
+      <div className="admin-login-container">
+        <div className="admin-login-card">
+          <div className="admin-login-header">
+            <div className="admin-login-brand">
+              <FormLogo size={28} monochrome />
+              <span className="admin-login-brand-name">Form</span>
+            </div>
+            <span className="admin-login-badge">PORTAL ADMIN</span>
+          </div>
+
+          <div className="admin-login-body">
+            <div className="admin-login-title-group">
+              {/* text-wrap: balance via .admin-login-title */}
               <h1 className="admin-login-title">{title}</h1>
               <p className="admin-login-subtitle">{subtitle}</p>
             </div>
@@ -93,7 +100,7 @@ export default function AdminLoginPage() {
                 <div className="admin-login-alert-content">
                   <strong>Akses Tidak Diberikan</strong>
                   <p>
-                    Email Google Anda belum tercantum dalam daftar admin (<code>ADMIN_EMAILS</code>). Pastikan Anda masuk dengan email yang tepat atau hubungi pengelola sistem.
+                    Email Google Anda belum terdaftar sebagai admin. Pastikan Anda menggunakan akun yang tepat atau hubungi pengelola sistem.
                   </p>
                 </div>
               </div>
@@ -127,7 +134,7 @@ export default function AdminLoginPage() {
             <div className="admin-login-note-box">
               <p className="admin-login-note">
                 {isAccessDenied
-                  ? 'Jika Anda yakin akun ini berhak mengakses, perbarui konfigurasi ADMIN_EMAILS lalu muat ulang halaman ini.'
+                  ? 'Jika Anda yakin akun ini berhak mengakses, hubungi Superadmin untuk meminta akses lalu muat ulang halaman ini.'
                   : 'Sistem menggunakan autentikasi tunggal via Google Workspace. Akses terbatas khusus personel terotorisasi.'}
               </p>
             </div>
@@ -141,5 +148,13 @@ export default function AdminLoginPage() {
         </div>
       </div>
     </main>
+  )
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<AdminLoginFallback />}>
+      <AdminLoginContent />
+    </Suspense>
   )
 }

@@ -107,13 +107,13 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
       <main className="analytics-shell">
         <div className="analytics-header">
           <div className="admin-skeleton-line short" />
-          <div className="admin-skeleton-line" style={{ height: '36px', width: '60%' }} />
+          <div className="admin-skeleton-line analytics-skeleton-title" />
         </div>
         <div className="analytics-metric-grid">
-          <div className="admin-skeleton-card" style={{ height: '120px' }} />
-          <div className="admin-skeleton-card" style={{ height: '120px' }} />
-          <div className="admin-skeleton-card" style={{ height: '120px' }} />
-          <div className="admin-skeleton-card" style={{ height: '120px' }} />
+          <div className="admin-skeleton-card analytics-skeleton-card" />
+          <div className="admin-skeleton-card analytics-skeleton-card" />
+          <div className="admin-skeleton-card analytics-skeleton-card" />
+          <div className="admin-skeleton-card analytics-skeleton-card" />
         </div>
       </main>
     )
@@ -125,7 +125,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
         <div className="admin-step-empty-card">
           <p>Gagal memuat analitik</p>
           <small>{error || 'Formulir tidak ditemukan'}</small>
-          <div style={{ marginTop: '16px' }}>
+          <div className="analytics-retry-wrap">
             <button
               type="button"
               className="admin-secondary-btn"
@@ -395,6 +395,33 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
           ))}
         </div>
       </section>
+
+      <nav className="forms-mobile-nav" aria-label="Navigasi bawah mobile">
+        <Link href="/admin" className="forms-mobile-nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 5h16" />
+            <path d="M4 12h16" />
+            <path d="M4 19h16" />
+          </svg>
+          <span>Kehadiran</span>
+        </Link>
+        <Link href="/admin/forms" className="forms-mobile-nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Formulir</span>
+        </Link>
+        <Link href={`/admin/forms/${formId}/submissions`} className="forms-mobile-nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+            <path d="M14 3v6h6" />
+          </svg>
+          <span>Kiriman</span>
+        </Link>
+      </nav>
     </main>
   )
 }

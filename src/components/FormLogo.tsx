@@ -5,6 +5,7 @@ export interface FormLogoProps {
   className?: string
   showText?: boolean
   subtitle?: string
+  monochrome?: boolean
   style?: React.CSSProperties
 }
 
@@ -19,6 +20,7 @@ export default function FormLogo({
   className = '',
   showText = false,
   subtitle,
+  monochrome = false,
   style,
 }: FormLogoProps) {
   const pixelSize = typeof size === 'number' ? size : SIZE_MAP[size] ?? 28
@@ -30,7 +32,7 @@ export default function FormLogo({
       alt="Form"
       width={pixelSize}
       height={pixelSize}
-      className="form-logo-img"
+      className={monochrome ? 'form-logo-img form-logo-monochrome' : 'form-logo-img'}
       style={{
         width: pixelSize,
         height: pixelSize,

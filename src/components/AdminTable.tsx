@@ -179,8 +179,7 @@ export default function AdminTable({ isSuperAdmin = false }: { isSuperAdmin?: bo
       setData(json.data ?? [])
       setTotal(json.total ?? 0)
       setTotalPages(json.totalPages ?? 1)
-    } catch (err) {
-      console.error('Error fetching attendance:', err)
+    } catch {
       setError('Gagal memuat data kehadiran. Periksa koneksi atau refresh halaman.')
     } finally {
       setLoading(false)
