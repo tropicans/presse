@@ -49,19 +49,28 @@ const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
   timeStyle: 'short',
 })
 
+function resolveInviteOrigin(baseUrl?: string): string {
+  if (baseUrl && !baseUrl.includes('0.0.0.0')) {
+    return baseUrl
+  }
+  if (typeof window !== 'undefined' && !window.location.origin.includes('0.0.0.0')) {
+    return window.location.origin
+  }
+  return ''
+}
+
 export default function AdminUsersManagement({ currentUserEmail }: { currentUserEmail: string }) {
   const [data, setData] = useState<TeamData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
-  // Form State
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<'ADMIN' | 'SUPERADMIN'>('ADMIN')
   const [inviting, setInviting] = useState(false)
   const [latestInviteUrl, setLatestInviteUrl] = useState<string | null>(null)
   const [copiedToken, setCopiedToken] = useState<string | null>(null)
 
-  // Revoke Modal State
   const [pendingRevoke, setPendingRevoke] = useState<{
     type: 'invitation' | 'user'
     id: string
@@ -71,16 +80,17 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
 
   const loadTeamData = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       const res = await fetch('/api/admin/users')
       const json = await res.json()
       if (!res.ok) {
-        setFeedback({ type: 'error', message: json.error || 'Gagal memuat daftar tim' })
+        setLoadError(json.error || 'Gagal memuat daftar tim')
         return
       }
       setData(json.data)
     } catch {
-      setFeedback({ type: 'error', message: 'Gagal terhubung ke server' })
+      setLoadError('Gagal terhubung ke server. Periksa koneksi Anda lalu coba lagi.')
     } finally {
       setLoading(false)
     }
@@ -89,6 +99,17 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
   useEffect(() => {
     void loadTeamData()
   }, [loadTeamData])
+
+  useEffect(() => {
+    if (!pendingRevoke || revoking) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPendingRevoke(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingRevoke, revoking])
 
   const handleCreateInvite = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -111,17 +132,17 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
         return
       }
 
-      const effectiveBaseUrl = data?.baseUrl || 'https://form.ppkasn.id'
-      const cleanUrl = json.inviteUrl?.includes('0.0.0.0')
+      const effectiveBaseUrl = resolveInviteOrigin(data?.baseUrl)
+      const cleanUrl = json.inviteUrl?.includes('0.0.0.0') && effectiveBaseUrl
         ? json.inviteUrl.replace(/https?:\/\/0\.0\.0\.0:\d+/, effectiveBaseUrl)
         : json.inviteUrl
 
       setLatestInviteUrl(cleanUrl)
       setInviteEmail('')
-      setFeedback({ type: 'success', message: 'Tautan undangan 48 jam berhasil dibuat!' })
+      setFeedback({ type: 'success', message: 'Tautan undangan 48 jam berhasil dibuat.' })
       await loadTeamData()
     } catch {
-      setFeedback({ type: 'error', message: 'Terjadi kesalahan sistem' })
+      setFeedback({ type: 'error', message: 'Terjadi kesalahan sistem saat membuat undangan.' })
     } finally {
       setInviting(false)
     }
@@ -133,7 +154,7 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
       setCopiedToken(keyId)
       setTimeout(() => setCopiedToken(null), 2500)
     } catch {
-      setFeedback({ type: 'error', message: 'Gagal menyalin tautan ke clipboard' })
+      setFeedback({ type: 'error', message: 'Gagal menyalin tautan ke clipboard.' })
     }
   }
 
@@ -151,17 +172,16 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
         setFeedback({ type: 'error', message: json.error || 'Gagal mencabut akses' })
         return
       }
-      setFeedback({ type: 'success', message: json.message || 'Berhasil diproses' })
+      setFeedback({ type: 'success', message: json.message || 'Akses berhasil diperbarui.' })
       setPendingRevoke(null)
       await loadTeamData()
     } catch {
-      setFeedback({ type: 'error', message: 'Gagal memproses pencabutan' })
+      setFeedback({ type: 'error', message: 'Gagal memproses pencabutan akses.' })
     } finally {
       setRevoking(false)
     }
   }
 
-  // Combined Active Admins
   const allActiveAdmins = [
     ...(data?.superadmins ?? []).map((sa) => ({
       id: sa.id,
@@ -187,13 +207,12 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
 
   return (
     <div className="forms-dashboard-shell">
-      {/* Topbar */}
       <header className="forms-dashboard-topbar">
         <div className="forms-dashboard-brand">
           <FormLogo size="sm" />
           <div>
             <strong>Form</strong>
-            <span>Manajemen Akses & Tim</span>
+            <span>Manajemen Akses &amp; Tim</span>
           </div>
         </div>
 
@@ -205,7 +224,7 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
             aria-label="Logout"
             title="Keluar dari akun admin"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <path d="M16 17l5-5-5-5" />
               <path d="M21 12H9" />
@@ -214,18 +233,16 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
         </div>
       </header>
 
-      {/* Main Layout */}
       <div className="forms-dashboard-layout">
-        {/* Sidebar */}
         <aside className="forms-dashboard-sidebar" aria-label="Sidebar tim">
           <div className="forms-dashboard-sidebar-head">
             <h2>Pengaturan</h2>
-            <p>Akses & Pengguna</p>
+            <p>Akses &amp; Pengguna</p>
           </div>
 
-          <nav className="forms-dashboard-sidebar-nav">
+          <nav className="forms-dashboard-sidebar-nav" aria-label="Navigasi admin">
             <Link href="/admin/forms">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -235,7 +252,7 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
             </Link>
 
             <Link href="/admin">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 5h16" />
                 <path d="M4 12h16" />
                 <path d="M4 19h16" />
@@ -243,8 +260,8 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
               <span>Kehadiran</span>
             </Link>
 
-            <Link href="/admin/users" className="active">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <Link href="/admin/users" className="active" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -255,349 +272,197 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
           </nav>
 
           <div className="forms-dashboard-sidebar-foot">
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span className="users-sidebar-account">
               Login sebagai: <strong>{currentUserEmail}</strong>
             </span>
           </div>
         </aside>
 
-        {/* Content Area */}
         <main className="forms-dashboard-main">
-          {/* Header Title */}
-          <div className="forms-dashboard-head" style={{ marginBottom: 'var(--space-6)' }}>
-            <div>
-              <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Hak Akses & Otorisasi
-              </p>
-              <h1 style={{ margin: 'var(--space-1) 0 0', fontFamily: 'var(--font-family-display)', fontSize: 'var(--font-size-display-lg)', fontWeight: 700 }}>
-                Pengguna & Tim Pengelola
-              </h1>
-              <p style={{ margin: 'var(--space-1) 0 0', color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-                Undang anggota tim baru menggunakan tautan Google OAuth dan kelola status hak akses secara fleksibel.
-              </p>
-            </div>
+          <div className="users-page-head">
+            <p className="users-page-overline">Hak Akses &amp; Otorisasi</p>
+            <h1 className="users-page-title">Pengguna &amp; Tim Pengelola</h1>
+            <p className="users-page-subtitle">
+              Undang anggota tim baru menggunakan tautan Google OAuth dan kelola status hak akses secara fleksibel.
+            </p>
           </div>
 
-          {/* Feedback Alert */}
           {feedback && (
-            <div
-              style={{
-                padding: 'var(--space-3) var(--space-4)',
-                marginBottom: 'var(--space-6)',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.875rem',
-                border: feedback.type === 'error' ? '1px solid #ef4444' : '1px solid #22c55e',
-                background: feedback.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
-                color: feedback.type === 'error' ? '#ef4444' : '#22c55e',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
+            <div className={`mono-alert ${feedback.type}`} role={feedback.type === 'error' ? 'alert' : 'status'}>
               <span>{feedback.message}</span>
               <button
                 type="button"
+                className="mono-alert-close"
                 onClick={() => setFeedback(null)}
-                style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '1rem' }}
+                aria-label="Tutup pesan"
               >
                 ×
               </button>
             </div>
           )}
 
-          {/* Summary Metric Cards */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: 'var(--space-4)',
-              marginBottom: 'var(--space-6)',
-            }}
-          >
-            <div
-              style={{
-                padding: 'var(--space-4)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Pengguna Aktif</span>
-              <p style={{ margin: 'var(--space-1) 0 0', fontFamily: 'var(--font-family-mono)', fontSize: '1.75rem', fontWeight: 700 }}>
+          {loadError && (
+            <div className="mono-alert error" role="alert">
+              <span>{loadError}</span>
+              <button type="button" className="users-btn-secondary" onClick={() => void loadTeamData()}>
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          <section className="users-kpi-grid" aria-label="Ringkasan tim">
+            <div className="users-kpi-card">
+              <span className="users-kpi-label">Total Pengguna Aktif</span>
+              <p className="users-kpi-value">
                 {loading ? '...' : allActiveAdmins.filter((a) => a.isActive).length}
               </p>
             </div>
 
-            <div
-              style={{
-                padding: 'var(--space-4)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Undangan Tertunda (Pending)</span>
-              <p style={{ margin: 'var(--space-1) 0 0', fontFamily: 'var(--font-family-mono)', fontSize: '1.75rem', fontWeight: 700 }}>
+            <div className="users-kpi-card">
+              <span className="users-kpi-label">Undangan Tertunda (Pending)</span>
+              <p className="users-kpi-value">
                 {loading ? '...' : pendingInvitations.length}
               </p>
             </div>
 
-            <div
-              style={{
-                padding: 'var(--space-4)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Superadmin Utama</span>
-              <p style={{ margin: 'var(--space-1) 0 0', fontFamily: 'var(--font-family-mono)', fontSize: '1.75rem', fontWeight: 700 }}>
+            <div className="users-kpi-card">
+              <span className="users-kpi-label">Superadmin Utama</span>
+              <p className="users-kpi-value">
                 {loading ? '...' : (data?.superadmins ?? []).length}
               </p>
             </div>
-          </div>
+          </section>
 
-          {/* Card: Undang Pengguna Baru */}
-          <section
-            style={{
-              padding: 'var(--space-5)',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-              marginBottom: 'var(--space-8)',
-            }}
-          >
-            <h2 style={{ margin: '0 0 var(--space-2)', fontSize: '1.125rem', fontWeight: 600 }}>
-              Undang Pengguna Baru
-            </h2>
-            <p style={{ margin: '0 0 var(--space-4)', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+          <section className="users-section-card">
+            <h2 className="users-section-title">Undang Pengguna Baru</h2>
+            <p className="users-section-desc">
               Masukkan alamat email Google calon pengguna. Sistem akan membuat tautan undangan ber-token yang berlaku selama 48 jam.
             </p>
 
-            <form onSubmit={handleCreateInvite} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', alignItems: 'center' }}>
-              <input
-                type="email"
-                required
-                placeholder="nama@email.com (Akun Google)"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                style={{
-                  flex: '1 1 280px',
-                  height: '38px',
-                  padding: '0 var(--space-3)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-default)',
-                  background: 'var(--bg-canvas)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                }}
-              />
+            <form onSubmit={handleCreateInvite} className="users-invite-form invite-alert-spaced">
+              <div className="users-field-group">
+                <label htmlFor="invite-email-input" className="users-field-label">
+                  Email Google
+                </label>
+                <input
+                  id="invite-email-input"
+                  type="email"
+                  required
+                  placeholder="nama@instansi.go.id"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  className="users-input"
+                />
+              </div>
 
-              <select
-                value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as 'ADMIN' | 'SUPERADMIN')}
-                style={{
-                  height: '38px',
-                  padding: '0 var(--space-3)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-default)',
-                  background: 'var(--bg-canvas)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                }}
-              >
-                <option value="ADMIN">ADMIN (Kelola Form & Data)</option>
-                <option value="SUPERADMIN">SUPERADMIN (Hak Penuh & Tim)</option>
-              </select>
+              <div className="users-field-group">
+                <label htmlFor="invite-role-select" className="users-field-label">
+                  Peran
+                </label>
+                <select
+                  id="invite-role-select"
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as 'ADMIN' | 'SUPERADMIN')}
+                  className="users-select"
+                >
+                  <option value="ADMIN">ADMIN (Kelola Form &amp; Data)</option>
+                  <option value="SUPERADMIN">SUPERADMIN (Hak Penuh &amp; Tim)</option>
+                </select>
+              </div>
 
               <button
                 type="submit"
                 disabled={inviting || !inviteEmail.trim()}
-                style={{
-                  height: '38px',
-                  padding: '0 var(--space-4)',
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--text-primary)',
-                  color: 'var(--bg-surface)',
-                  fontWeight: 600,
-                  fontSize: '0.875rem',
-                  border: 'none',
-                  cursor: inviting ? 'not-allowed' : 'pointer',
-                  opacity: inviting ? 0.7 : 1,
-                }}
+                className="users-btn-primary"
               >
                 {inviting ? 'Membuat Tautan...' : 'Buat Tautan Undangan'}
               </button>
             </form>
 
-            {/* Generated Invite Box */}
             {latestInviteUrl && (
-              <div
-                style={{
-                  marginTop: 'var(--space-4)',
-                  padding: 'var(--space-4)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-default)',
-                  background: 'var(--bg-elevated)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
-                  <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Tautan Undangan Siap Dibagikan (Berlaku 48 Jam):
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-family-mono)' }}>
-                    Masa Berlaku: 48 Jam
-                  </span>
+              <div className="users-invite-result">
+                <div className="users-invite-result-head">
+                  <label htmlFor="generated-invite-url" className="users-field-label">
+                    Tautan Undangan Siap Dibagikan (Berlaku 48 Jam)
+                  </label>
+                  <span className="users-count-pill">TTL: 48 Jam</span>
                 </div>
 
-                <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                <div className="users-invite-result-row">
                   <input
+                    id="generated-invite-url"
                     type="text"
                     readOnly
                     value={latestInviteUrl}
-                    style={{
-                      flex: 1,
-                      height: '36px',
-                      padding: '0 var(--space-3)',
-                      fontFamily: 'var(--font-family-mono)',
-                      fontSize: '0.8125rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-default)',
-                      background: 'var(--bg-canvas)',
-                      color: 'var(--text-primary)',
-                    }}
+                    className="users-input users-invite-url-input"
                   />
                   <button
                     type="button"
                     onClick={() => handleCopyLink(latestInviteUrl, 'latest')}
-                    style={{
-                      height: '36px',
-                      padding: '0 var(--space-4)',
-                      borderRadius: 'var(--radius-sm)',
-                      background: copiedToken === 'latest' ? '#22c55e' : 'var(--text-primary)',
-                      color: copiedToken === 'latest' ? '#ffffff' : 'var(--bg-surface)',
-                      border: 'none',
-                      fontWeight: 600,
-                      fontSize: '0.8125rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      whiteSpace: 'nowrap',
-                    }}
+                    className={`users-btn-secondary${copiedToken === 'latest' ? ' is-copied' : ''}`}
                   >
-                    {copiedToken === 'latest' ? '✓ Tersalin!' : 'Salin Tautan'}
+                    {copiedToken === 'latest' ? 'Tersalin' : 'Salin Tautan'}
                   </button>
                 </div>
-                <p style={{ margin: 'var(--space-2) 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                <p className="users-invite-hint">
                   Kirim tautan ini via WhatsApp, Telegram, atau Email kepada calon admin. Pengguna akan mengonfirmasi dengan akun Google mereka.
                 </p>
               </div>
             )}
           </section>
 
-          {/* Section: Daftar Undangan Tertunda */}
-          {pendingInvitations.length > 0 && (
-            <section
-              style={{
-                padding: 'var(--space-5)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
-                marginBottom: 'var(--space-8)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+          {!loading && !loadError && pendingInvitations.length > 0 && (
+            <section className="users-section-card">
+              <div className="users-section-head">
                 <div>
-                  <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>Undangan Tertunda (Menunggu Klaim)</h2>
-                  <p style={{ margin: 'var(--space-1) 0 0', color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
+                  <h2 className="users-section-title">Undangan Tertunda (Menunggu Klaim)</h2>
+                  <p className="users-section-desc">
                     Tautan yang telah dibagikan dan belum diklaim oleh pengguna yang diundang.
                   </p>
                 </div>
-                <span
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-pill)',
-                    fontSize: '0.75rem',
-                    fontFamily: 'var(--font-family-mono)',
-                    border: '1px solid var(--border-default)',
-                    background: 'var(--bg-canvas)',
-                  }}
-                >
-                  {pendingInvitations.length} Pending
-                </span>
+                <span className="users-count-pill">{pendingInvitations.length} Pending</span>
               </div>
 
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+              <div className="users-table-wrap">
+                <table className="users-table">
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border-default)', textAlign: 'left', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                      <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Email Diundang</th>
-                      <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Peran</th>
-                      <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Dibuat</th>
-                      <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Batas Waktu</th>
-                      <th style={{ padding: 'var(--space-2) var(--space-3)', textAlign: 'right' }}>Aksi</th>
+                    <tr>
+                      <th scope="col">Email Diundang</th>
+                      <th scope="col">Peran</th>
+                      <th scope="col">Dibuat</th>
+                      <th scope="col">Batas Waktu</th>
+                      <th scope="col" className="users-text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pendingInvitations.map((inv) => {
-                      const windowOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-                      const origin = data?.baseUrl || (!windowOrigin.includes('0.0.0.0') ? windowOrigin : 'https://form.ppkasn.id')
+                      const origin = resolveInviteOrigin(data?.baseUrl)
                       const url = `${origin}/admin/invite?token=${inv.token}`
                       return (
-                        <tr key={inv.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                          <td style={{ padding: 'var(--space-3)', fontWeight: 500 }}>
-                            {inv.email}
+                        <tr key={inv.id}>
+                          <td><strong>{inv.email}</strong></td>
+                          <td>
+                            <span className="users-role-badge">{inv.role}</span>
                           </td>
-                          <td style={{ padding: 'var(--space-3)' }}>
-                            <span
-                              style={{
-                                padding: '2px 8px',
-                                borderRadius: 'var(--radius-sm)',
-                                fontSize: '0.75rem',
-                                fontFamily: 'var(--font-family-mono)',
-                                border: '1px solid var(--border-default)',
-                                background: 'var(--bg-canvas)',
-                              }}
-                            >
-                              {inv.role}
-                            </span>
-                          </td>
-                          <td style={{ padding: 'var(--space-3)', color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-                            {dateTimeFormatter.format(new Date(inv.createdAt))}
-                          </td>
-                          <td style={{ padding: 'var(--space-3)', fontSize: '0.8125rem' }}>
-                            <span style={{ color: inv.isExpired ? '#ef4444' : 'var(--text-secondary)' }}>
+                          <td>{dateTimeFormatter.format(new Date(inv.createdAt))}</td>
+                          <td>
+                            <span className={inv.isExpired ? 'users-text-error' : ''}>
                               {inv.isExpired ? 'Kadaluwarsa' : dateTimeFormatter.format(new Date(inv.expiresAt))}
                             </span>
                           </td>
-                          <td style={{ padding: 'var(--space-3)', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: 'var(--space-2)' }}>
+                          <td className="users-text-right">
+                            <div className="users-table-actions">
                               <button
                                 type="button"
                                 onClick={() => handleCopyLink(url, inv.id)}
-                                style={{
-                                  padding: '4px 10px',
-                                  fontSize: '0.75rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: '1px solid var(--border-default)',
-                                  background: copiedToken === inv.id ? '#22c55e' : 'var(--bg-canvas)',
-                                  color: copiedToken === inv.id ? '#ffffff' : 'var(--text-primary)',
-                                  cursor: 'pointer',
-                                }}
+                                className={`users-btn-secondary${copiedToken === inv.id ? ' is-copied' : ''}`}
                               >
-                                {copiedToken === inv.id ? '✓ Tersalin' : 'Salin Link'}
+                                {copiedToken === inv.id ? 'Tersalin' : 'Salin Link'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setPendingRevoke({ type: 'invitation', id: inv.id, name: inv.email })}
-                                style={{
-                                  padding: '4px 10px',
-                                  fontSize: '0.75rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                                  background: 'transparent',
-                                  color: '#ef4444',
-                                  cursor: 'pointer',
-                                }}
+                                className="users-btn-danger"
                               >
                                 Batalkan
                               </button>
@@ -612,203 +477,197 @@ export default function AdminUsersManagement({ currentUserEmail }: { currentUser
             </section>
           )}
 
-          {/* Section: Daftar Anggota Tim Aktif */}
-          <section
-            style={{
-              padding: 'var(--space-5)',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+          <section className="users-section-card">
+            <div className="users-section-head">
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}>Daftar Anggota Tim</h2>
-                <p style={{ margin: 'var(--space-1) 0 0', color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
+                <h2 className="users-section-title">Daftar Anggota Tim</h2>
+                <p className="users-section-desc">
                   Seluruh pengguna yang memiliki akses untuk masuk ke dashboard admin.
                 </p>
               </div>
-              <span
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 'var(--radius-pill)',
-                  fontSize: '0.75rem',
-                  fontFamily: 'var(--font-family-mono)',
-                  border: '1px solid var(--border-default)',
-                  background: 'var(--bg-canvas)',
-                }}
-              >
-                {allActiveAdmins.length} Pengguna
+              <span className="users-count-pill">
+                {loading ? 'Memuat...' : `${allActiveAdmins.length} Pengguna`}
               </span>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-default)', textAlign: 'left', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                    <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Pengguna</th>
-                    <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Hak Akses</th>
-                    <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Tipe Akun</th>
-                    <th style={{ padding: 'var(--space-2) var(--space-3)' }}>Status</th>
-                    <th style={{ padding: 'var(--space-2) var(--space-3)', textAlign: 'right' }}>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {allActiveAdmins.map((user) => {
-                    const isSelf = user.email.toLowerCase() === currentUserEmail.toLowerCase()
-                    return (
-                      <tr key={user.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                        <td style={{ padding: 'var(--space-3)' }}>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{user.email}</div>
-                          {user.name && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user.name}</div>
-                          )}
-                        </td>
-                        <td style={{ padding: 'var(--space-3)' }}>
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 'var(--radius-sm)',
-                              fontSize: '0.75rem',
-                              fontFamily: 'var(--font-family-mono)',
-                              border: user.role === 'SUPERADMIN' ? '1px solid var(--text-primary)' : '1px solid var(--border-default)',
-                              background: user.role === 'SUPERADMIN' ? 'var(--text-primary)' : 'var(--bg-canvas)',
-                              color: user.role === 'SUPERADMIN' ? 'var(--bg-surface)' : 'var(--text-primary)',
-                              fontWeight: 600,
-                            }}
-                          >
-                            {user.role}
-                          </span>
-                        </td>
-                        <td style={{ padding: 'var(--space-3)', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {user.isRoot ? 'Superadmin Utama (.env)' : 'Admin Undangan (DB)'}
-                        </td>
-                        <td style={{ padding: 'var(--space-3)' }}>
-                          <span
-                            style={{
-                              padding: '2px 6px',
-                              borderRadius: 'var(--radius-sm)',
-                              fontSize: '0.75rem',
-                              color: user.isActive ? '#22c55e' : '#ef4444',
-                              background: user.isActive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                            }}
-                          >
-                            {user.isActive ? 'Aktif' : 'Nonaktif'}
-                          </span>
-                        </td>
-                        <td style={{ padding: 'var(--space-3)', textAlign: 'right' }}>
-                          {user.isRoot || isSelf ? (
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                              {isSelf ? '(Akun Anda)' : '(Terkunci)'}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setPendingRevoke({ type: 'user', id: user.id, name: user.email })}
-                              style={{
-                                padding: '4px 10px',
-                                fontSize: '0.75rem',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid rgba(239, 68, 68, 0.4)',
-                                background: 'transparent',
-                                color: '#ef4444',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              Cabut Akses
-                            </button>
-                          )}
-                        </td>
+            {loading ? (
+              <div className="users-table-wrap" aria-busy="true" aria-label="Memuat daftar anggota tim">
+                <table className="users-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Pengguna</th>
+                      <th scope="col">Hak Akses</th>
+                      <th scope="col">Tipe Akun</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" className="users-text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 3 }).map((_, index) => (
+                      <tr key={index}>
+                        <td><div className="admin-skeleton-line medium" /></td>
+                        <td><div className="admin-skeleton-badge" /></td>
+                        <td><div className="admin-skeleton-line short" /></td>
+                        <td><div className="admin-skeleton-badge" /></td>
+                        <td className="users-text-right"><div className="admin-skeleton-line short" /></td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : loadError ? (
+              <div className="users-empty-state">
+                Daftar anggota tim belum dapat dimuat. Gunakan tombol &ldquo;Coba Lagi&rdquo; di atas untuk memuat ulang.
+              </div>
+            ) : allActiveAdmins.length === 0 ? (
+              <div className="users-empty-state">
+                Belum ada anggota tim terdaftar. Undang administrator baru melalui formulir di atas.
+              </div>
+            ) : (
+              <div className="users-table-wrap">
+                <table className="users-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Pengguna</th>
+                      <th scope="col">Hak Akses</th>
+                      <th scope="col">Tipe Akun</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" className="users-text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allActiveAdmins.map((user) => {
+                      const isSelf = user.email.toLowerCase() === currentUserEmail.toLowerCase()
+                      return (
+                        <tr key={user.id}>
+                          <td>
+                            <div><strong>{user.email}</strong></div>
+                            {user.name && (
+                              <div className="users-sidebar-account">{user.name}</div>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`users-role-badge${user.role === 'SUPERADMIN' ? ' superadmin' : ''}`}>
+                              {user.role}
+                            </span>
+                          </td>
+                          <td>
+                            {user.isRoot ? 'Superadmin Utama (.env)' : 'Admin Undangan (DB)'}
+                          </td>
+                          <td>
+                            <span className={`users-status-badge ${user.isActive ? 'active' : 'inactive'}`}>
+                              {user.isActive ? 'Aktif' : 'Nonaktif'}
+                            </span>
+                          </td>
+                          <td className="users-text-right">
+                            {user.isRoot || isSelf ? (
+                              <span className="users-self-note">
+                                {isSelf ? '(Akun Anda)' : '(Terkunci)'}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPendingRevoke({ type: 'user', id: user.id, name: user.email })}
+                                className="users-btn-danger"
+                              >
+                                Cabut Akses
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </main>
       </div>
 
-      {/* Revocation Confirmation Dialog Modal */}
       {pendingRevoke && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 100,
-            background: 'rgba(0,0,0,0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 'var(--space-4)',
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !revoking) {
+              setPendingRevoke(null)
+            }
           }}
         >
           <div
-            style={{
-              maxWidth: '440px',
-              width: '100%',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-              padding: 'var(--space-6)',
-              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
-            }}
+            className="admin-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="revoke-access-modal-title"
           >
-            <h3 style={{ margin: '0 0 var(--space-2)', fontSize: '1.125rem', fontWeight: 700 }}>
-              {pendingRevoke.type === 'invitation' ? 'Batalkan Undangan?' : 'Cabut Akses Pengguna?'}
-            </h3>
-            <p style={{ margin: '0 0 var(--space-6)', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-              {pendingRevoke.type === 'invitation' ? (
-                <>
-                  Apakah Anda yakin ingin membatalkan tautan undangan untuk <strong>{pendingRevoke.name}</strong>? Tautan tersebut tidak akan dapat digunakan lagi.
-                </>
-              ) : (
-                <>
-                  Pengguna <strong>{pendingRevoke.name}</strong> tidak akan dapat lagi masuk ke panel admin formulir.
-                </>
-              )}
-            </p>
+            <div className="admin-modal-head">
+              <h3 id="revoke-access-modal-title">
+                {pendingRevoke.type === 'invitation' ? 'Batalkan Undangan?' : 'Cabut Akses Pengguna?'}
+              </h3>
+              <p>
+                {pendingRevoke.type === 'invitation' ? (
+                  <>
+                    Apakah Anda yakin ingin membatalkan tautan undangan untuk <strong>{pendingRevoke.name}</strong>? Tautan tersebut tidak akan dapat digunakan lagi.
+                  </>
+                ) : (
+                  <>
+                    Pengguna <strong>{pendingRevoke.name}</strong> tidak akan dapat lagi masuk ke panel admin formulir.
+                  </>
+                )}
+              </p>
+            </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
+            <div className="admin-modal-actions">
               <button
                 type="button"
+                className="admin-link-btn"
                 onClick={() => setPendingRevoke(null)}
                 disabled={revoking}
-                style={{
-                  height: '36px',
-                  padding: '0 var(--space-4)',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-default)',
-                  background: 'transparent',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  cursor: 'pointer',
-                }}
               >
                 Batal
               </button>
               <button
                 type="button"
+                className="users-btn-danger-solid"
                 onClick={executeRevoke}
                 disabled={revoking}
-                style={{
-                  height: '36px',
-                  padding: '0 var(--space-4)',
-                  borderRadius: 'var(--radius-sm)',
-                  background: '#ef4444',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
-                  cursor: revoking ? 'not-allowed' : 'pointer',
-                }}
               >
-                {revoking ? 'Memproses...' : 'Ya, Cabut Akses'}
+                {revoking ? 'Memproses...' : pendingRevoke.type === 'invitation' ? 'Ya, Batalkan' : 'Ya, Cabut Akses'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <nav className="forms-mobile-nav" aria-label="Navigasi bawah mobile">
+        <Link href="/admin" className="forms-mobile-nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 5h16" />
+            <path d="M4 12h16" />
+            <path d="M4 19h16" />
+          </svg>
+          <span>Kehadiran</span>
+        </Link>
+        <Link href="/admin/forms" className="forms-mobile-nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Formulir</span>
+        </Link>
+        <Link href="/admin/users" className="forms-mobile-nav-link active" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Tim</span>
+        </Link>
+      </nav>
     </div>
   )
 }

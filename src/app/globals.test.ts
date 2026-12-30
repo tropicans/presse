@@ -21,9 +21,10 @@ describe('CSS layout constraints', () => {
     const cssContent = fs.readFileSync(cssPath, 'utf8')
 
     expect(cssContent).toContain('--primary-900: #000000')
-    expect(cssContent).toContain('--font-family: \'Inter\'')
-    expect(cssContent).toContain('--font-family-display: \'Playfair Display\'')
-    expect(cssContent).toContain('--font-family-mono: \'JetBrains Mono\'')
+    expect(cssContent).toContain("--font-family: var(--font-inter, 'Inter')")
+    expect(cssContent).toContain("--font-family-display: var(--font-playfair-display, 'Playfair Display')")
+    expect(cssContent).toContain("--font-family-mono: var(--font-jetbrains-mono, 'JetBrains Mono')")
+    expect(cssContent).not.toContain("@import url('https://fonts.googleapis.com")
     expect(cssContent).toContain('--radius-sm: 4px')
     expect(cssContent).toContain('--radius-md: 6px')
     expect(cssContent).toContain('--radius-lg: 8px')
@@ -149,6 +150,37 @@ describe('CSS layout constraints', () => {
     expect(fs.existsSync(path.join(appDir, 'icon.png'))).toBe(true)
     expect(fs.existsSync(path.join(appDir, 'apple-icon.png'))).toBe(true)
     expect(fs.existsSync(path.join(appDir, 'favicon.ico'))).toBe(true)
+    expect(manifest.theme_color).toBe('#000000')
+  })
+
+  it('enforces antislop-ui Editorial Monochrome invariants (Milestone v2.4)', () => {
+    const cssPath = path.resolve(process.cwd(), 'src/app/globals.css')
+    const cssContent = fs.readFileSync(cssPath, 'utf8')
+    const analyticsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/FormAnalyticsView.tsx'), 'utf8')
+    const inviteSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminInviteClaim.tsx'), 'utf8')
+    const submissionsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminFormSubmissions.tsx'), 'utf8')
+    const previewSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminFormPreview.tsx'), 'utf8')
+
+    // Zero endless pulseDirty loop & zero neon cyan bullets
+    expect(cssContent).not.toContain('animation: pulseDirty')
+    expect(cssContent).not.toContain('#67e8f9')
+    // Base cursor: pointer affordance present
+    expect(cssContent).toContain('cursor: pointer')
+    // No dead /edit route in analytics
+    expect(analyticsSrc).not.toContain('/edit`')
+    // Valid button class on invite claim page
+    expect(inviteSrc).toContain('admin-login-google-btn')
+    expect(inviteSrc).not.toContain('admin-login-button')
+    // No AI blue-purple gradient or fake macOS dots
+    expect(submissionsSrc).not.toContain('#4f46e5')
+    expect(submissionsSrc).not.toContain('#7c3aed')
+    expect(previewSrc).not.toContain('editorial-preview-windowdots')
+    // Missing legacy tokens are now defined
+    for (const token of ['--bg-canvas:', '--bg-elevated:', '--ledger-border:', '--ledger-primary-text:', '--ledger-secondary-text:', '--ledger-bg-card:']) {
+      expect(cssContent).toContain(token)
+    }
+    // Root DESIGN.md exists
+    expect(fs.existsSync(path.resolve(process.cwd(), 'DESIGN.md'))).toBe(true)
   })
 })
 

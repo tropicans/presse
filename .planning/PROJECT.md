@@ -7,11 +7,12 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
+Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** in progress (Phases 54-58).
 Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
 Phases 1-53 completed across milestones v1.1 - v2.3.
 
 ## Next Milestone Goals
-Planning next milestone.
+Complete Milestone v2.4: unify all 12 pages and components under root `DESIGN.md` (Editorial Minimalist Monochrome) and resolve all `antislop-ui` audit findings.
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>

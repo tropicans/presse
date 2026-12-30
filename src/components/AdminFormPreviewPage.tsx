@@ -237,11 +237,11 @@ export default function AdminFormPreviewPage({ formId, initialForm, initialDevic
         </div>
       </header>
 
-      <div className={`editorial-preview-device-stage ${deviceMode}`}>
+      <main className={`editorial-preview-device-stage ${deviceMode}`}>
         <div className={`editorial-preview-device-frame ${deviceMode}`}>
           <AdminFormPreview form={previewForm} />
         </div>
-      </div>
+      </main>
     </div>
   )
 }

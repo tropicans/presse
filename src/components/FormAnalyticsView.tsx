@@ -144,20 +144,20 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
   const { kpis, dailyVolume, questionDistributions } = data
 
   return (
-    <main className="analytics-shell" style={{ opacity: isUpdating ? 0.7 : 1, transition: 'opacity 0.15s ease' }}>
+    <main className={`analytics-shell${isUpdating ? ' is-updating' : ''}`}>
       {/* Header */}
       <header className="analytics-header">
-        <div style={{ marginBottom: '12px' }}>
+        <div className="analytics-back-wrap">
           <Link href="/admin/forms" className="admin-back-link">
-            ← Kembali ke Daftar Formulir
+            Kembali ke Daftar Formulir
           </Link>
         </div>
         <div className="analytics-header-top">
           <div>
             <h1 className="analytics-header-title">{data.form.title}</h1>
             <div className="analytics-header-subtitle">
-              <span>ANALITIK DATA & DISTRIBUSI RESPON</span>
-              <span style={{ margin: '0 8px' }}>•</span>
+              <span>ANALITIK DATA &amp; DISTRIBUSI RESPON</span>
+              <span aria-hidden="true"> / </span>
               <code>/{data.form.slug}</code>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
               Kiriman Data
             </Link>
             <Link
-              href={`/admin/forms/${formId}/edit`}
+              href={`/admin/forms/${formId}`}
               className="admin-secondary-btn"
             >
               Sunting Form
@@ -215,7 +215,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
           </div>
         )}
 
-        <div className="analytics-filter-group" style={{ flexGrow: 1 }}>
+        <div className="analytics-filter-group analytics-filter-grow">
           <label htmlFor="analytics-search" className="analytics-filter-label">
             Cari Dalam Jawaban
           </label>
@@ -232,8 +232,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
         {(dateRange !== 'all' || participantType !== 'all' || searchQuery.trim()) && (
           <button
             type="button"
-            className="admin-secondary-btn"
-            style={{ padding: '8px 14px' }}
+            className="admin-secondary-btn analytics-reset-btn"
             onClick={() => {
               setDateRange('all')
               setParticipantType('all')
@@ -266,7 +265,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
             </div>
             <div className="analytics-metric-card">
               <div className="analytics-metric-card-label">Respon Terakhir</div>
-              <div className="analytics-metric-card-value" style={{ fontSize: '1.25rem', paddingTop: '10px' }}>
+              <div className="analytics-metric-card-value analytics-metric-value-compact">
                 {kpis.latestResponseTime}
               </div>
               <div className="analytics-metric-card-sub">
@@ -277,7 +276,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
         ) : (
           <div className="analytics-metric-card">
             <div className="analytics-metric-card-label">Respon Terakhir</div>
-            <div className="analytics-metric-card-value" style={{ fontSize: '1.25rem', paddingTop: '10px' }}>
+            <div className="analytics-metric-card-value analytics-metric-value-compact">
               {kpis.latestResponseTime}
             </div>
             <div className="analytics-metric-card-sub">
@@ -299,17 +298,17 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
       <section className="analytics-chart-panel" aria-label="Tren Pengiriman Harian">
         <div className="analytics-chart-header">
           <div>
-            <h2 style={{ fontFamily: 'var(--font-family-display)', margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+            <h2 className="analytics-chart-title">
               Tren Pengiriman Harian
             </h2>
-            <small style={{ fontFamily: 'var(--font-family-mono)', color: 'var(--text-muted)' }}>
+            <small className="analytics-chart-subtitle">
               Frekuensi kiriman per tanggal dalam periode terfilter
             </small>
           </div>
         </div>
 
         {dailyVolume.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--text-muted)', fontFamily: 'var(--font-family-mono)' }}>
+          <div className="analytics-chart-empty">
             Tidak ada data kiriman pada rentang waktu yang dipilih
           </div>
         ) : (
@@ -331,7 +330,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
       <section aria-label="Distribusi Jawaban per Pertanyaan">
         <h2 className="analytics-section-title">
           <span>Distribusi Respon per Pertanyaan</span>
-          <span style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          <span className="analytics-question-count">
             {questionDistributions.length} Pertanyaan
           </span>
         </h2>
@@ -341,23 +340,23 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
             <article key={column.id || column.name} className="analytics-question-card">
               <div className="analytics-question-card-head">
                 <div>
-                  <span style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 800 }}>
+                  <span className="analytics-question-index">
                     [ Q{String(idx + 1).padStart(2, '0')} ]
                   </span>
-                  <h3 className="analytics-question-title" style={{ marginTop: '4px' }}>
+                  <h3 className="analytics-question-title analytics-question-title-spaced">
                     {column.label}
                   </h3>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div className="analytics-question-badges">
                   <span className="analytics-question-type">{column.type.toUpperCase()}</span>
-                  <span style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span className="analytics-question-answered">
                     {totalAnswered} respon
                   </span>
                 </div>
               </div>
 
               {options.length === 0 ? (
-                <div style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.82rem', color: 'var(--text-muted)', padding: '8px 0' }}>
+                <div className="analytics-chart-empty">
                   Belum ada respon untuk pertanyaan ini
                 </div>
               ) : (
@@ -365,7 +364,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
                   {options.slice(0, 10).map((opt) => (
                     <div key={opt.label} className="analytics-option-row">
                       <div className="analytics-option-meta">
-                        <span style={{ overflowWrap: 'anywhere' }}>{opt.label}</span>
+                        <span className="analytics-option-label">{opt.label}</span>
                         <span>
                           {opt.count} ({opt.percentage}%)
                         </span>
@@ -386,7 +385,7 @@ export default function FormAnalyticsView({ formId }: FormAnalyticsViewProps) {
                     </div>
                   ))}
                   {options.length > 10 && (
-                    <div style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    <div className="analytics-option-more">
                       + {options.length - 10} opsi jawaban lainnya
                     </div>
                   )}

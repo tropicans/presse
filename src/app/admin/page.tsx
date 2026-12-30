@@ -9,5 +9,5 @@ export default async function AdminPage() {
     redirect('/admin/login')
   }
 
-  return <AdminTable />
+  return <AdminTable isSuperAdmin={Boolean(session.user?.isSuperAdmin)} />
 }

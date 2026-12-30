@@ -13,7 +13,7 @@ interface PublicFormShellProps {
 export default function PublicFormShell({ form }: PublicFormShellProps) {
   return (
     <div className="page-wrapper public-ledger-page">
-      <div className="form-card public-ledger-card">
+      <main className="form-card public-ledger-card">
         <div className="form-header public-ledger-header">
           <Image
             src="/garuda.png"
@@ -34,11 +34,11 @@ export default function PublicFormShell({ form }: PublicFormShellProps) {
         <div className="form-body public-ledger-body">
           <AttendanceForm form={form} />
         </div>
-        <div style={{ padding: '14px 24px 20px', textAlign: 'center', opacity: 0.65, fontSize: '0.78rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+        <footer className="editorial-powered-footer">
           <FormLogo size={16} />
-          <span>Powered by <strong style={{ color: 'var(--text-primary)' }}>Form</strong></span>
-        </div>
-      </div>
+          <span>Powered by <strong>Form</strong></span>
+        </footer>
+      </main>
     </div>
   )
 }

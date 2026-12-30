@@ -24,7 +24,7 @@ export default function PublicFormPage({ form }: PublicFormPageProps) {
         </Link>
       </header>
 
-      <div className="form-card public-ledger-card public-ledger-card-narrow">
+      <main className="form-card public-ledger-card public-ledger-card-narrow">
         <div className="form-header public-ledger-header public-ledger-header-centered">
           <p className="public-ledger-eyebrow">Status Formulir</p>
           <h1 className="header-title">Form Tidak Dapat Dimuat</h1>
@@ -38,7 +38,7 @@ export default function PublicFormPage({ form }: PublicFormPageProps) {
             Buka Form
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

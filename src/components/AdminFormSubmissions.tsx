@@ -17,19 +17,13 @@ function MarkdownRenderer({ content }: { content: string }) {
     const parts = text.split(/\*\*([^*]+)\*\*/g)
     return parts.map((part, index) => {
       if (index % 2 === 1) {
-        return <strong key={index} style={{ fontWeight: 700, color: 'var(--ledger-primary-text, #1f2937)' }}>{part}</strong>
+        return <strong key={index}>{part}</strong>
       }
       const subparts = part.split(/`([^`]+)`/g)
       return subparts.map((subpart, subindex) => {
         if (subindex % 2 === 1) {
           return (
-            <code key={subindex} style={{
-              padding: '2px 6px',
-              backgroundColor: 'rgba(0,0,0,0.05)',
-              borderRadius: '6px',
-              fontFamily: 'monospace',
-              fontSize: '0.85em'
-            }}>
+            <code key={subindex} className="md-code">
               {subpart}
             </code>
           )
@@ -42,16 +36,9 @@ function MarkdownRenderer({ content }: { content: string }) {
   const flushList = (key: number) => {
     if (listItems.length > 0) {
       elements.push(
-        <ul key={`ul-${key}`} style={{
-          listStyleType: 'disc',
-          paddingLeft: '24px',
-          marginBottom: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px'
-        }}>
+        <ul key={`ul-${key}`} className="md-list">
           {listItems.map((item, idx) => (
-            <li key={idx} style={{ fontSize: '0.975rem', lineHeight: '1.6', color: 'var(--ledger-primary-text, #374151)' }}>
+            <li key={idx}>
               {parseInline(item)}
             </li>
           ))}
@@ -69,12 +56,12 @@ function MarkdownRenderer({ content }: { content: string }) {
       })
 
       elements.push(
-        <div key={`table-container-${key}`} className="forms-dashboard-table-wrap" style={{ overflowX: 'auto', marginBottom: '24px', border: '1px solid var(--ledger-border)', borderRadius: '12px' }}>
-          <table className="forms-dashboard-table" style={{ width: '100%', borderCollapse: 'collapse', margin: 0 }}>
+        <div key={`table-container-${key}`} className="md-table-wrap">
+          <table className="md-table">
             <thead>
-              <tr style={{ background: 'rgba(0,0,0,0.02)' }}>
+              <tr>
                 {headers.map((cell, idx) => (
-                  <th key={idx} style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, fontSize: '0.9rem', borderBottom: '1px solid var(--ledger-border)' }}>
+                  <th key={idx}>
                     {parseInline(cell.trim())}
                   </th>
                 ))}
@@ -82,9 +69,9 @@ function MarkdownRenderer({ content }: { content: string }) {
             </thead>
             <tbody>
               {dataRows.map((row, rIdx) => (
-                <tr key={rIdx} style={{ borderBottom: rIdx === dataRows.length - 1 ? 'none' : '1px solid var(--ledger-border)' }}>
+                <tr key={rIdx}>
                   {row.map((cell, cIdx) => (
-                    <td key={cIdx} style={{ padding: '12px 16px', fontSize: '0.925rem', color: 'var(--ledger-primary-text)' }}>
+                    <td key={cIdx}>
                       {parseInline(cell.trim())}
                     </td>
                   ))}
@@ -117,45 +104,23 @@ function MarkdownRenderer({ content }: { content: string }) {
     if (trimmed.startsWith('# ')) {
       flushList(keyCounter++)
       elements.push(
-        <h1 key={keyCounter++} style={{
-          fontSize: '1.8rem',
-          fontWeight: 800,
-          marginTop: '28px',
-          marginBottom: '16px',
-          borderBottom: '2px solid var(--ledger-border)',
-          paddingBottom: '10px',
-          color: 'var(--ledger-primary-text, #111827)'
-        }}>
+        <h2 key={keyCounter++} className="md-h1">
           {parseInline(trimmed.slice(2))}
-        </h1>
+        </h2>
       )
     } else if (trimmed.startsWith('## ')) {
       flushList(keyCounter++)
       elements.push(
-        <h2 key={keyCounter++} style={{
-          fontSize: '1.45rem',
-          fontWeight: 700,
-          marginTop: '24px',
-          marginBottom: '12px',
-          borderBottom: '1px solid var(--ledger-border)',
-          paddingBottom: '6px',
-          color: 'var(--ledger-primary-text, #1f2937)'
-        }}>
+        <h3 key={keyCounter++} className="md-h2">
           {parseInline(trimmed.slice(3))}
-        </h2>
+        </h3>
       )
     } else if (trimmed.startsWith('### ')) {
       flushList(keyCounter++)
       elements.push(
-        <h3 key={keyCounter++} style={{
-          fontSize: '1.2rem',
-          fontWeight: 600,
-          marginTop: '20px',
-          marginBottom: '10px',
-          color: 'var(--ledger-primary-text, #374151)'
-        }}>
+        <h4 key={keyCounter++} className="md-h3">
           {parseInline(trimmed.slice(4))}
-        </h3>
+        </h4>
       )
     } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
       listItems.push(trimmed.slice(2))
@@ -164,16 +129,8 @@ function MarkdownRenderer({ content }: { content: string }) {
       const match = trimmed.match(/^(\d+)\.\s(.*)/)
       if (match) {
         elements.push(
-          <div key={keyCounter++} style={{
-            display: 'flex',
-            gap: '8px',
-            marginBottom: '8px',
-            paddingLeft: '16px',
-            fontSize: '0.975rem',
-            lineHeight: '1.6',
-            color: 'var(--ledger-primary-text, #374151)'
-          }}>
-            <span style={{ fontWeight: 700, color: 'var(--ledger-primary)' }}>{match[1]}.</span>
+          <div key={keyCounter++} className="md-ordered-item">
+            <span className="md-ordered-num">{match[1]}.</span>
             <span>{parseInline(match[2])}</span>
           </div>
         )
@@ -183,12 +140,7 @@ function MarkdownRenderer({ content }: { content: string }) {
     } else {
       flushList(keyCounter++)
       elements.push(
-        <p key={keyCounter++} style={{
-          fontSize: '0.975rem',
-          lineHeight: '1.6',
-          marginBottom: '16px',
-          color: 'var(--ledger-primary-text, #374151)'
-        }}>
+        <p key={keyCounter++} className="md-p">
           {parseInline(line)}
         </p>
       )
@@ -198,7 +150,7 @@ function MarkdownRenderer({ content }: { content: string }) {
   flushList(keyCounter++)
   flushTable(keyCounter++)
 
-  return <div className="markdown-body" style={{ color: 'var(--ledger-primary-text)' }}>{elements}</div>
+  return <div className="markdown-body">{elements}</div>
 }
 
 export interface SubmissionFileMeta {
@@ -323,17 +275,9 @@ function getAnswerPreview(
         target="_blank"
         rel="noopener noreferrer"
         download
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          color: 'var(--ledger-primary, #000)',
-          textDecoration: 'underline',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-        }}
+        className="submissions-file-link"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
@@ -348,21 +292,8 @@ function getAnswerPreview(
     const isApproved = raw === 'true' || raw === '1' || raw === 'setuju' || raw === 'ya'
     if (isApproved) {
       return (
-        <span
-          className="submissions-agreement-badge"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '2px 8px',
-            borderRadius: '4px',
-            fontSize: '0.825rem',
-            fontWeight: 600,
-            background: 'var(--ledger-primary, #000)',
-            color: '#fff',
-          }}
-        >
-          <span>✓</span>
+        <span className="submissions-agreement-badge">
+          <span aria-hidden="true">✓</span>
           <span>Disetujui</span>
         </span>
       )
@@ -783,6 +714,18 @@ export default function AdminFormSubmissions({ formId }: Props) {
   useEffect(() => {
     setPage(1)
   }, [participantFilter, quizFilter, sortBy])
+
+  useEffect(() => {
+    if (!pendingDeleteId && !pendingBulkDelete) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deleting) {
+        setPendingDeleteId(null)
+        setPendingBulkDelete(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingDeleteId, pendingBulkDelete, deleting])
   const handleDelete = async (submissionId: string) => {
     setDeleting(true)
     try {
@@ -1136,10 +1079,10 @@ export default function AdminFormSubmissions({ formId }: Props) {
         </div>
       </header>
 
-      <div className="editorial-form-editor-content submissions-dashboard-content">
-        {feedback && (
-          <div className={`admin-builder-alert ${feedback.type}`}>
-            {feedback.message}
+      <main className="editorial-form-editor-content submissions-dashboard-content">
+        {(feedback || error) && (
+          <div className={`admin-builder-alert ${error ? 'error' : feedback?.type}`} role={error || feedback?.type === 'error' ? 'alert' : 'status'}>
+            {error || feedback?.message}
           </div>
         )}
 
@@ -1171,53 +1114,37 @@ export default function AdminFormSubmissions({ formId }: Props) {
         </nav>
 
         {/* Tab Navigation */}
-        <div className="submissions-tab-navigation" style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--ledger-border)', marginBottom: '24px', paddingBottom: '0' }}>
+        <div
+          className="submissions-tab-navigation"
+          role="tablist"
+          aria-label="Tampilan hasil kiriman"
+        >
           <button
             type="button"
+            role="tab"
+            id="submissions-tab-data"
+            aria-selected={activeTab === 'data'}
+            aria-controls="submissions-panel-data"
             onClick={() => setActiveTab('data')}
             className={`submissions-tab-button ${activeTab === 'data' ? 'active' : ''}`}
-            style={{
-              padding: '12px 18px',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === 'data' ? '2.5px solid var(--ledger-primary, #4f46e5)' : '2.5px solid transparent',
-              color: activeTab === 'data' ? 'var(--ledger-primary, #4f46e5)' : 'var(--ledger-secondary, #6b7280)',
-              cursor: 'pointer',
-              marginBottom: '-1px',
-              transition: 'all 0.2s ease',
-            }}
           >
             Data Masuk
           </button>
           <button
             type="button"
+            role="tab"
+            id="submissions-tab-ai"
+            aria-selected={activeTab === 'ai-analysis'}
+            aria-controls="submissions-panel-ai"
             onClick={() => setActiveTab('ai-analysis')}
             className={`submissions-tab-button ${activeTab === 'ai-analysis' ? 'active' : ''}`}
-            style={{
-              padding: '12px 18px',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-              background: 'none',
-              border: 'none',
-              borderBottom: activeTab === 'ai-analysis' ? '2.5px solid var(--ledger-primary, #4f46e5)' : '2.5px solid transparent',
-              color: activeTab === 'ai-analysis' ? 'var(--ledger-primary, #4f46e5)' : 'var(--ledger-secondary, #6b7280)',
-              cursor: 'pointer',
-              marginBottom: '-1px',
-              transition: 'all 0.2s ease',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
           >
             <span>Analisis AI</span>
-            <span style={{ fontSize: '0.75rem', background: 'rgba(124, 58, 237, 0.12)', color: '#7c3aed', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>Baru</span>
           </button>
         </div>
 
       {activeTab === 'data' && (
-        <>
+        <div id="submissions-panel-data" role="tabpanel" aria-labelledby="submissions-tab-data">
           <section className="forms-dashboard-hero submissions-dashboard-hero">
             <div className="forms-dashboard-hero-copy">
               <p className="forms-dashboard-overline">Tinjauan Kiriman</p>
@@ -1308,7 +1235,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
               </div>
 
             <div className="submissions-dashboard-filterbar">
-              <label className="forms-dashboard-search" aria-label="Cari kiriman" style={{ marginRight: '1rem', width: '280px' }}>
+              <label className="forms-dashboard-search submissions-ai-search" aria-label="Cari kiriman">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
@@ -1369,7 +1296,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
           </div>
 
           {selectedIds.length > 0 && (
-            <div className="admin-bulk-actions-bar" style={{ margin: '0 24px 20px' }}>
+            <div className="admin-bulk-actions-bar submissions-bulk-bar">
               <span>{selectedIds.length} kiriman terpilih</span>
               <div className="admin-bulk-actions-buttons">
                 <button
@@ -1384,8 +1311,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                   <button
                     type="button"
                     onClick={handleBulkExportZip}
-                    className="admin-bulk-action-btn primary"
-                    style={{ background: '#0d9488', borderColor: '#0d9488' }}
+                    className="admin-bulk-action-btn secondary"
                     disabled={exportingZip}
                   >
                     {exportingZip ? 'Mengunduh ZIP...' : 'Ekspor Berkas (ZIP)'}
@@ -1466,7 +1392,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                         rel="noopener noreferrer"
                         className="forms-dashboard-secondary-button"
                       >
-                        <span>Buka Form Publik &rarr;</span>
+                        <span>Buka Form Publik</span>
                       </a>
                     </div>
                   </>
@@ -1518,15 +1444,15 @@ export default function AdminFormSubmissions({ formId }: Props) {
             ) : (
               <>
                 {filteredItems.length > 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', background: 'rgba(0,0,0,0.02)', borderRadius: '12px', marginBottom: '15px' }}>
+                  <div className="submissions-select-all-bar">
                     <input
                       type="checkbox"
                       checked={selectedIds.length === filteredItems.length}
                       onChange={handleSelectAll}
                       id="select-all-submissions"
-                      style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                      className="submissions-checkbox"
                     />
-                    <label htmlFor="select-all-submissions" style={{ fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', color: 'var(--ledger-secondary)' }}>
+                    <label htmlFor="select-all-submissions">
                       Pilih Semua Kiriman di Halaman Ini
                     </label>
                   </div>
@@ -1539,13 +1465,13 @@ export default function AdminFormSubmissions({ formId }: Props) {
                     return (
                       <article key={item.id} className="submissions-dashboard-card">
                         <div className="submissions-dashboard-card-head">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <div className="submissions-card-lead">
                             <input
                               type="checkbox"
                               checked={selectedIds.includes(item.id)}
                               onChange={() => handleSelectItem(item.id)}
                               aria-label={`Pilih kiriman ${item.id}`}
-                              style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                              className="submissions-checkbox"
                             />
                             <div className="submissions-dashboard-primary-cell">
                               <span>Waktu Submit</span>
@@ -1617,38 +1543,12 @@ export default function AdminFormSubmissions({ formId }: Props) {
                       )}
 
                       {/* Attachments Section (FILE-20, FILE-21, FILE-22) */}
-                      <div
-                        className="submissions-dashboard-attachments"
-                        style={{
-                          marginTop: '16px',
-                          padding: '12px 16px',
-                          background: 'rgba(0,0,0,0.02)',
-                          borderRadius: '8px',
-                          border: '1px solid var(--ledger-border, #e5e7eb)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginBottom: item.files && item.files.length > 0 ? '10px' : '4px',
-                          }}
-                        >
-                          <strong style={{ fontSize: '0.85rem', color: 'var(--ledger-primary-text, #111827)' }}>
+                      <div className="submissions-dashboard-attachments">
+                        <div className="submissions-attachments-head">
+                          <strong className="submissions-attachments-title">
                             Lampiran Berkas ({item.files?.length ?? 0})
                           </strong>
-                          <label
-                            className="forms-dashboard-action-link"
-                            style={{
-                              cursor: uploadingSubmissionId === item.id ? 'not-allowed' : 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              fontSize: '0.8rem',
-                              fontWeight: 600,
-                            }}
-                          >
+                          <label className="forms-dashboard-action-link submissions-upload-label">
                             <input
                               type="file"
                               style={{ display: 'none' }}
@@ -1666,61 +1566,20 @@ export default function AdminFormSubmissions({ formId }: Props) {
                         </div>
 
                         {item.files && item.files.length > 0 ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div className="submissions-attachments-list">
                             {item.files.map((file) => (
-                              <div
-                                key={file.id}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  background: '#fff',
-                                  padding: '8px 12px',
-                                  borderRadius: '6px',
-                                  border: '1px solid rgba(0,0,0,0.08)',
-                                  fontSize: '0.85rem',
-                                  gap: '12px',
-                                }}
-                              >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-                                  <span
-                                    style={{
-                                      fontSize: '0.725rem',
-                                      fontWeight: 600,
-                                      padding: '2px 6px',
-                                      borderRadius: '4px',
-                                      background: file.origin === 'admin' ? '#f3e8ff' : '#e0f2fe',
-                                      color: file.origin === 'admin' ? '#6b21a8' : '#0369a1',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
+                              <div key={file.id} className="submissions-attachment-row">
+                                <div className="submissions-attachment-meta">
+                                  <span className="submissions-attachment-badge">
                                     {file.origin === 'admin' ? 'Admin' : 'Peserta'}
                                   </span>
-                                  <span
-                                    style={{
-                                      fontSize: '0.725rem',
-                                      padding: '2px 6px',
-                                      borderRadius: '4px',
-                                      background: file.status === 'SYNCED' ? '#dcfce7' : '#fef3c7',
-                                      color: file.status === 'SYNCED' ? '#15803d' : '#b45309',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
+                                  <span className={`submissions-attachment-badge ${file.status === 'SYNCED' ? 'synced' : 'pending'}`}>
                                     {file.status === 'SYNCED' ? 'Tersinkron' : 'Menunggu sinkronisasi'}
                                   </span>
-                                  <span
-                                    style={{
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                      whiteSpace: 'nowrap',
-                                      fontWeight: 500,
-                                      color: 'var(--ledger-primary-text, #1f2937)',
-                                    }}
-                                    title={file.originalFilename}
-                                  >
+                                  <span className="submissions-attachment-name" title={file.originalFilename}>
                                     {file.originalFilename}
                                   </span>
-                                  <span style={{ color: 'var(--ledger-secondary, #6b7280)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                  <span className="submissions-attachment-size">
                                     ({formatFileSize(file.size)})
                                   </span>
                                 </div>
@@ -1728,14 +1587,6 @@ export default function AdminFormSubmissions({ formId }: Props) {
                                   href={`/api/files/${encodeURIComponent(file.id)}`}
                                   download
                                   className="forms-dashboard-action-link"
-                                  style={{
-                                    fontSize: '0.8rem',
-                                    padding: '4px 8px',
-                                    whiteSpace: 'nowrap',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                  }}
                                 >
                                   Unduh
                                 </a>
@@ -1743,7 +1594,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                             ))}
                           </div>
                         ) : (
-                          <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--ledger-secondary, #6b7280)' }}>
+                          <p className="submissions-attachment-empty">
                             Belum ada berkas terlampir pada kiriman ini.
                           </p>
                         )}
@@ -1788,7 +1639,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                   disabled={data.page <= 1 || loading}
                   className="forms-dashboard-action-link"
                 >
-                  ← Sebelumnya
+                  Sebelumnya
                 </button>
                 <button
                   type="button"
@@ -1796,7 +1647,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                   disabled={data.page >= data.totalPages || loading}
                   className="forms-dashboard-action-link"
                 >
-                  Selanjutnya →
+                  Selanjutnya
                 </button>
               </div>
             </div>
@@ -1884,42 +1735,26 @@ export default function AdminFormSubmissions({ formId }: Props) {
             </dl>
           </article>
         </section>
-        </>
+        </div>
       )}
 
       {activeTab === 'ai-analysis' && (
-        <div className="submissions-ai-analysis-container space-y-6 animate-fade-in" style={{ padding: '0 4px', marginBottom: '32px' }}>
-          {/* Metadata & Actions Panel */}
-          <div className="forms-dashboard-panel" style={{ padding: '24px', borderRadius: '16px', border: '1px solid var(--ledger-border)', background: 'var(--ledger-bg-card, #ffffff)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '20px' }}>
-              <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                <div style={{
-                  width: '54px',
-                  height: '54px',
-                  borderRadius: '14px',
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(124, 58, 237, 0.25)',
-                  color: '#ffffff'
-                }}>
-                  <svg style={{ width: '28px', height: '28px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 2v2" />
-                    <path d="M12 20v2" />
-                    <path d="M4.93 4.93l1.41 1.41" />
-                    <path d="M17.66 17.66l1.41 1.41" />
-                    <path d="M2 12h2" />
-                    <path d="M20 12h2" />
-                    <path d="M6.34 17.66l-1.41 1.41" />
-                    <path d="M19.07 4.93l-1.41 1.41" />
-                    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />
+        <div id="submissions-panel-ai" role="tabpanel" aria-labelledby="submissions-tab-ai" className="submissions-ai-analysis-container">
+          <div className="submissions-ai-card">
+            <div className="submissions-ai-header">
+              <div className="submissions-ai-title-wrap">
+                <div className="submissions-ai-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
                   </svg>
                 </div>
                 <div>
-                  <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--ledger-primary-text, #1f2937)' }}>Analisis Sentimen & Kualitatif AI</h2>
-                  <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--ledger-secondary-text, #6b7280)' }}>
-                    Gunakan kecerdasan buatan untuk merangkum masukan, sentimen, dan korelasi data.
+                  <h2 className="submissions-ai-title">Analisis Sentimen &amp; Kualitatif AI</h2>
+                  <p className="submissions-ai-subtitle">
+                    Ringkasan masukan, sentimen, dan pola jawaban berbasis model bahasa.
                   </p>
                 </div>
               </div>
@@ -1930,183 +1765,83 @@ export default function AdminFormSubmissions({ formId }: Props) {
                   onClick={generateAiAnalysis}
                   disabled={generatingAnalysis || loading}
                   className="editorial-form-editor-primary-btn"
-                  style={{
-                    background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                    border: 'none',
-                    boxShadow: '0 4px 14px rgba(124, 58, 237, 0.3)',
-                    color: '#ffffff',
-                    padding: '12px 24px',
-                    borderRadius: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    transition: 'transform 0.1s ease',
-                  }}
                 >
                   {generatingAnalysis ? (
                     <>
-                      <span className="spinner" style={{ borderColor: '#ffffff', borderTopColor: 'transparent' }} />
+                      <span className="spinner" aria-hidden="true" />
                       <span>Menganalisis ({data.filteredItems} Respon)...</span>
                     </>
                   ) : aiAnalysis ? (
-                    <>
-                      <svg style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-                      </svg>
-                      <span>Perbarui Analisis AI</span>
-                    </>
+                    <span>Perbarui Analisis AI</span>
                   ) : (
-                    <>
-                      <svg style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m12 3-1.912 5.886L4.2 10.8l5.887 1.912L12 18.6l1.912-5.886L19.8 10.8l-5.887-1.912z" />
-                      </svg>
-                      <span>Mulai Analisis AI</span>
-                    </>
+                    <span>Mulai Analisis AI</span>
                   )}
                 </button>
               </div>
             </div>
 
-            {/* AI Metadata Stats */}
             {aiAnalysis && (
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '16px',
-                marginTop: '24px',
-                paddingTop: '20px',
-                borderTop: '1px solid var(--ledger-border)'
-              }}>
-                <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(0,0,0,0.02)', border: '1px solid var(--ledger-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--ledger-secondary-text)', display: 'block', marginBottom: '4px' }}>Sampel Dianalisis</span>
-                  <strong style={{ fontSize: '1.1rem', color: 'var(--ledger-primary-text)' }}>{aiAnalysis.analyzedCount} Submissions</strong>
+              <div className="submissions-ai-meta-grid">
+                <div className="submissions-ai-meta-item">
+                  <span className="submissions-ai-meta-label">Sampel Dianalisis</span>
+                  <strong className="submissions-ai-meta-value">{aiAnalysis.analyzedCount} Kiriman</strong>
                 </div>
-                <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(0,0,0,0.02)', border: '1px solid var(--ledger-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--ledger-secondary-text)', display: 'block', marginBottom: '4px' }}>Model AI</span>
-                  <strong style={{ fontSize: '1.1rem', color: 'var(--ledger-primary-text)', fontFamily: 'monospace' }}>{aiAnalysis.modelUsed}</strong>
+                <div className="submissions-ai-meta-item">
+                  <span className="submissions-ai-meta-label">Model AI</span>
+                  <strong className="submissions-ai-meta-value mono">{aiAnalysis.modelUsed}</strong>
                 </div>
-                <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(0,0,0,0.02)', border: '1px solid var(--ledger-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--ledger-secondary-text)', display: 'block', marginBottom: '4px' }}>Terakhir Diperbarui</span>
-                  <strong style={{ fontSize: '1.1rem', color: 'var(--ledger-primary-text)' }}>{new Date(aiAnalysis.updatedAt).toLocaleString('id-ID')}</strong>
+                <div className="submissions-ai-meta-item">
+                  <span className="submissions-ai-meta-label">Terakhir Diperbarui</span>
+                  <strong className="submissions-ai-meta-value">{new Date(aiAnalysis.updatedAt).toLocaleString('id-ID')}</strong>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Analysis Content or States */}
           {loadingAnalysis ? (
-            <div className="forms-dashboard-panel" style={{ padding: '48px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px', borderRadius: '16px', border: '1px solid var(--ledger-border)' }}>
-              <span className="spinner" style={{ width: '40px', height: '40px', borderWidth: '3px' }} />
-              <p style={{ color: 'var(--ledger-secondary-text)', margin: 0 }}>Memuat hasil analisis AI dari database...</p>
+            <div className="submissions-ai-loading" aria-busy="true">
+              <span className="spinner" aria-hidden="true" />
+              <p>Memuat hasil analisis AI dari database...</p>
             </div>
           ) : analysisError ? (
-            <div className="forms-dashboard-panel" style={{ padding: '32px', borderRadius: '16px', border: '1px solid #fee2e2', background: '#fef2f2', color: '#991b1b' }}>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                <svg style={{ width: '24px', height: '24px', flexShrink: 0 }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                <div style={{ fontWeight: 600 }}>{analysisError}</div>
-              </div>
+            <div className="submissions-ai-error" role="alert">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span>{analysisError}</span>
             </div>
           ) : aiAnalysis ? (
-            <div className="forms-dashboard-panel" style={{
-              padding: '40px',
-              borderRadius: '16px',
-              border: '1px solid var(--ledger-border)',
-              background: 'var(--ledger-bg-card, #ffffff)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              {/* Subtle top indicator bar */}
-              <div style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '4px',
-                background: 'linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%)'
-              }} />
-              
+            <div className="submissions-ai-report">
               <MarkdownRenderer content={aiAnalysis.analysisText} />
             </div>
           ) : (
-            <div className="forms-dashboard-panel" style={{
-              padding: '64px 32px',
-              borderRadius: '16px',
-              border: '2px dashed var(--ledger-border)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              background: 'rgba(0,0,0,0.01)'
-            }}>
-              <div style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: 'rgba(124, 58, 237, 0.08)',
-                color: '#7c3aed',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '20px'
-              }}>
-                <svg style={{ width: '32px', height: '32px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m12 3-1.912 5.886L4.2 10.8l5.887 1.912L12 18.6l1.912-5.886L19.8 10.8l-5.887-1.912z" />
-                  <path d="M5 3v4" />
-                  <path d="M3 5h4" />
-                  <path d="M19 17v4" />
-                  <path d="M17 19h4" />
-                </svg>
-              </div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 600, margin: '0 0 8px', color: 'var(--ledger-primary-text)' }}>Belum Ada Analisis AI</h3>
-              <p style={{ maxWidth: '460px', margin: '0 0 24px', fontSize: '0.925rem', color: 'var(--ledger-secondary-text)', lineHeight: 1.5 }}>
-                Hasil analisis kualitatif kepegawaian belum digenerasi untuk formulir ini. Klik tombol di bawah untuk mulai menganalisis kiriman menggunakan kecerdasan buatan.
+            <div className="submissions-ai-empty">
+              <h3>Belum Ada Analisis AI</h3>
+              <p>
+                Hasil analisis kualitatif belum dibuat untuk formulir ini. Jalankan analisis untuk merangkum kiriman masuk.
               </p>
               <button
                 type="button"
                 onClick={generateAiAnalysis}
                 disabled={generatingAnalysis || loading}
                 className="editorial-form-editor-primary-btn"
-                style={{
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 14px rgba(124, 58, 237, 0.3)',
-                  color: '#ffffff',
-                  padding: '12px 28px',
-                  borderRadius: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
               >
                 {generatingAnalysis ? (
                   <>
-                    <span className="spinner" style={{ borderColor: '#ffffff', borderTopColor: 'transparent' }} />
+                    <span className="spinner" aria-hidden="true" />
                     <span>Menganalisis ({data.filteredItems} Respon)...</span>
                   </>
                 ) : (
-                  <>
-                    <svg style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="m12 3-1.912 5.886L4.2 10.8l5.887 1.912L12 18.6l1.912-5.886L19.8 10.8l-5.887-1.912z" />
-                    </svg>
-                    <span>Mulai Analisis AI Pertama</span>
-                  </>
+                  <span>Mulai Analisis AI Pertama</span>
                 )}
               </button>
             </div>
           )}
         </div>
       )}
-      </div>
+      </main>
 
       {pendingDeleteId && (
         <div className="admin-modal-backdrop" role="presentation">

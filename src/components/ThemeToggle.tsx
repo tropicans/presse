@@ -12,7 +12,7 @@ function applyTheme(theme: Theme) {
 }
 
 export default function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>('dark')
+  const [theme, setTheme] = useState<Theme | null>(null)
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem(STORAGE_KEY)
@@ -46,7 +46,8 @@ export default function ThemeToggle() {
   }, [])
 
   const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    const currentTheme = theme ?? (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+    const nextTheme = currentTheme === 'dark' ? 'light' : 'dark'
     window.localStorage.setItem(STORAGE_KEY, nextTheme)
     applyTheme(nextTheme)
     setTheme(nextTheme)
@@ -59,8 +60,9 @@ export default function ThemeToggle() {
       type="button"
       className="theme-toggle"
       onClick={toggleTheme}
-      aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-      title={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+      aria-label={theme === null ? 'Ganti tema tampilan' : isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+      title={theme === null ? 'Ganti tema tampilan' : isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+      aria-pressed={theme !== null ? isDark : undefined}
     >
       <span className="theme-toggle-icon" aria-hidden="true">
         {isDark ? (
@@ -74,7 +76,9 @@ export default function ThemeToggle() {
           </svg>
         )}
       </span>
-      <span className="theme-toggle-copy">{isDark ? 'Mode terang' : 'Mode gelap'}</span>
+      <span className="theme-toggle-copy">
+        {theme === null ? 'Tema' : isDark ? 'Mode terang' : 'Mode gelap'}
+      </span>
     </button>
   )
 }

@@ -63,7 +63,7 @@ export default function AdminInviteClaim({
                   </p>
                 </div>
 
-                <div className="admin-login-alert" role="alert" style={{ marginTop: 'var(--space-4)' }}>
+                <div className="admin-login-alert invite-alert-spaced" role="alert">
                   <div className="admin-login-alert-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="10" />
@@ -79,22 +79,8 @@ export default function AdminInviteClaim({
                   </div>
                 </div>
 
-                <div style={{ marginTop: 'var(--space-6)' }}>
-                  <Link
-                    href="/admin/login"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      height: '42px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--text-primary)',
-                      color: 'var(--bg-surface)',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      fontSize: '0.875rem',
-                    }}
-                  >
+                <div className="invite-back-action">
+                  <Link href="/admin/login" className="invite-back-btn">
                     Kembali ke Halaman Login
                   </Link>
                 </div>
@@ -109,43 +95,35 @@ export default function AdminInviteClaim({
                 </div>
 
                 {/* Details Box */}
-                <div
-                  style={{
-                    margin: 'var(--space-4) 0',
-                    padding: 'var(--space-4)',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-default)',
-                    background: 'var(--bg-canvas)',
-                  }}
-                >
-                  <div style={{ marginBottom: 'var(--space-3)' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <div className="invite-details-box">
+                  <div className="invite-details-group">
+                    <span className="invite-details-label">
                       Alamat Email Terdaftar
                     </span>
-                    <p style={{ margin: '2px 0 0', fontWeight: 600, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>
+                    <p className="invite-details-email">
                       {inviteInfo.email}
                     </p>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+                  <div className="invite-details-grid">
                     <div>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Peran</span>
-                      <p style={{ margin: '2px 0 0', fontFamily: 'var(--font-family-mono)', fontSize: '0.8125rem', fontWeight: 600 }}>
+                      <span className="invite-details-label">Peran</span>
+                      <p className="invite-details-mono">
                         {inviteInfo.role}
                       </p>
                     </div>
 
                     <div>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Batas Waktu</span>
-                      <p style={{ margin: '2px 0 0', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                      <span className="invite-details-label">Batas Waktu</span>
+                      <p className="invite-details-text">
                         {inviteInfo.expiresAt ? dateTimeFormatter.format(new Date(inviteInfo.expiresAt)) : '48 Jam'}
                       </p>
                     </div>
                   </div>
 
                   {inviteInfo.invitedBy && (
-                    <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 'var(--space-2)' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    <div className="invite-details-foot">
+                      <span>
                         Diundang oleh: <strong>{inviteInfo.invitedBy.name || inviteInfo.invitedBy.email}</strong>
                       </span>
                     </div>
@@ -155,22 +133,21 @@ export default function AdminInviteClaim({
                 {/* Claim CTA */}
                 <button
                   type="button"
-                  className="admin-login-button"
+                  className="admin-login-google-btn"
                   onClick={handleSignIn}
                   disabled={loading}
+                  aria-busy={loading}
                 >
-                  <span className="admin-login-google-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="20" height="20">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                    </svg>
-                  </span>
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  </svg>
                   <span>{loading ? 'Menghubungkan ke Google...' : 'Terima Undangan & Masuk dengan Google'}</span>
                 </button>
 
-                <p style={{ margin: 'var(--space-3) 0 0', textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                <p className="invite-footnote">
                   Penting: Pastikan Anda memilih akun Google dengan email <strong>{inviteInfo.email}</strong> saat login.
                 </p>
               </>

@@ -285,16 +285,11 @@ function PreviewSession({ form }: Props) {
   return (
     <div ref={previewRef} className="admin-preview-shell">
       <div className="editorial-preview-windowbar" aria-hidden="true">
-        <div className="editorial-preview-windowdots">
-          <span />
-          <span />
-          <span />
-        </div>
         <div className="editorial-preview-windowtag" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <FormLogo size={14} />
           <span>Form Live Preview</span>
         </div>
-        <div className="editorial-preview-windowicon">↗</div>
+        <div className="editorial-preview-windowicon">SIMULASI</div>
       </div>
       <div className="admin-preview-card">
         <div className="admin-preview-head">

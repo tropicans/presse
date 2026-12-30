@@ -32,10 +32,11 @@ const dateTimeFormatter = new Intl.DateTimeFormat('id-ID', {
   timeStyle: 'short',
 })
 
-export default function AdminFormsList() {
+export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?: boolean } = {}) {
   const router = useRouter()
   const [forms, setForms] = useState<AdminFormListItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -48,15 +49,18 @@ export default function AdminFormsList() {
 
   const loadForms = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       const res = await fetch('/api/admin/forms')
       if (!res.ok) {
-        setFeedback({ type: 'error', message: 'Gagal memuat daftar form' })
+        setLoadError('Gagal memuat daftar form. Silakan coba lagi.')
         return
       }
 
       const json = await res.json()
       setForms(json.data ?? [])
+    } catch {
+      setLoadError('Gagal terhubung ke server saat memuat daftar form.')
     } finally {
       setLoading(false)
     }
@@ -65,6 +69,21 @@ export default function AdminFormsList() {
   useEffect(() => {
     void loadForms()
   }, [loadForms])
+
+  useEffect(() => {
+    if (!showCreateModal && !pendingDeleteForm) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (pendingDeleteForm && deletingId === null) {
+          setPendingDeleteForm(null)
+        } else if (showCreateModal && !creating) {
+          setShowCreateModal(false)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showCreateModal, pendingDeleteForm, creating, deletingId])
 
   const getPublicFormPath = (form: Pick<AdminFormListItem, 'slug' | 'status'>) => {
     if (form.status !== 'PUBLISHED') {
@@ -298,7 +317,7 @@ export default function AdminFormsList() {
             onClick={() => signOut({ callbackUrl: '/admin/login' })}
             aria-label="Logout"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <path d="M16 17l5-5-5-5" />
               <path d="M21 12H9" />
@@ -314,9 +333,9 @@ export default function AdminFormsList() {
             <p>Navigasi halaman</p>
           </div>
 
-          <nav className="forms-dashboard-sidebar-nav">
-            <Link href="/admin/forms" className="active">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <nav className="forms-dashboard-sidebar-nav" aria-label="Navigasi dashboard">
+            <Link href="/admin/forms" className="active" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -325,7 +344,7 @@ export default function AdminFormsList() {
               <span>Formulir</span>
             </Link>
             <Link href="/admin/forms#forms-dashboard-table" className="sidebar-sub-nav">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
                 <line x1="16" y1="13" x2="8" y2="13" />
@@ -335,34 +354,41 @@ export default function AdminFormsList() {
               <span>Daftar Form</span>
             </Link>
             <Link href="/admin/forms#forms-dashboard-insights" className="sidebar-sub-nav">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
                 <polyline points="16 7 22 7 22 13" />
               </svg>
               <span>Insight</span>
             </Link>
             <Link href="/admin">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 5h16" />
                 <path d="M4 12h16" />
                 <path d="M4 19h16" />
               </svg>
               <span>Kehadiran</span>
             </Link>
-            <Link href="/admin/users">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-              <span>Pengguna / Tim</span>
-            </Link>
+            {isSuperAdmin && (
+              <Link href="/admin/users">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Pengguna / Tim</span>
+              </Link>
+            )}
           </nav>
 
-
           <div className="forms-dashboard-sidebar-foot">
-            <Link href="/admin/login">Kembali ke akses admin</Link>
+            <button
+              type="button"
+              className="forms-dashboard-secondary-button"
+              onClick={() => signOut({ callbackUrl: '/admin/login' })}
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 
@@ -554,6 +580,20 @@ export default function AdminFormsList() {
                   </tbody>
                 </table>
               </div>
+            ) : loadError ? (
+              <div className="forms-dashboard-empty-state" role="alert">
+                <h3>Gagal Memuat Daftar Formulir</h3>
+                <p>{loadError}</p>
+                <div className="admin-empty-state-actions">
+                  <button
+                    type="button"
+                    className="forms-dashboard-primary-button"
+                    onClick={() => void loadForms()}
+                  >
+                    Coba Lagi
+                  </button>
+                </div>
+              </div>
             ) : forms.length === 0 ? (
               <div className="forms-dashboard-empty-state">
                 <div className="admin-empty-icon-wrap" aria-hidden="true">
@@ -708,7 +748,7 @@ export default function AdminFormsList() {
                                       href={publicFormPath}
                                       className="forms-dashboard-share-link"
                                       target="_blank"
-                                      rel="noreferrer"
+                                      rel="noopener noreferrer"
                                       onClick={(event) => closeDetailsMenu(event.currentTarget.closest('details'))}
                                     >
                                       Buka form publik
@@ -724,10 +764,17 @@ export default function AdminFormsList() {
                                 </summary>
                                 <div className="forms-dashboard-share-panel forms-dashboard-more-panel">
                                   <Link
+                                    href={`/admin/forms/${form.id}/analytics`}
+                                    className="forms-dashboard-share-link"
+                                    onClick={(event) => closeDetailsMenu(event.currentTarget.closest('details'))}
+                                  >
+                                    Lihat analitik
+                                  </Link>
+                                  <Link
                                     href={`/admin/forms/${form.id}/preview`}
                                     className="forms-dashboard-share-link"
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     onClick={(event) => closeDetailsMenu(event.currentTarget.closest('details'))}
                                   >
                                     Preview desktop
@@ -736,7 +783,7 @@ export default function AdminFormsList() {
                                     href={`/admin/forms/${form.id}/preview?device=mobile`}
                                     className="forms-dashboard-share-link"
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     onClick={(event) => closeDetailsMenu(event.currentTarget.closest('details'))}
                                   >
                                     Preview mobile
@@ -930,15 +977,15 @@ export default function AdminFormsList() {
 
       <nav className="forms-mobile-nav" aria-label="Navigasi bawah mobile">
         <Link href="/admin" className="forms-mobile-nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 5h16" />
             <path d="M4 12h16" />
             <path d="M4 19h16" />
           </svg>
           <span>Kehadiran</span>
         </Link>
-        <Link href="/admin/forms" className="forms-mobile-nav-link active">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <Link href="/admin/forms" className="forms-mobile-nav-link active" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.5" />
             <rect x="14" y="3" width="7" height="7" rx="1.5" />
             <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -946,6 +993,17 @@ export default function AdminFormsList() {
           </svg>
           <span>Formulir</span>
         </Link>
+        {isSuperAdmin && (
+          <Link href="/admin/users" className="forms-mobile-nav-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span>Tim</span>
+          </Link>
+        )}
       </nav>
     </div>
   )

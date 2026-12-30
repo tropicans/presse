@@ -1,7 +1,45 @@
 import type { Metadata } from 'next'
+import { Inter, JetBrains_Mono, Playfair_Display, Source_Serif_4 } from 'next/font/google'
 import './globals.css'
 import Providers from '@/components/Providers'
 import ThemeToggle from '@/components/ThemeToggle'
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+})
+
+const playfairDisplay = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['400', '600', '700', '900'],
+  style: ['normal', 'italic'],
+  variable: '--font-playfair-display',
+  display: 'swap',
+})
+
+const sourceSerif4 = Source_Serif_4({
+  subsets: ['latin'],
+  weight: ['400', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-source-serif-4',
+  display: 'swap',
+})
+
+const fontVariables = [
+  inter.variable,
+  jetbrainsMono.variable,
+  playfairDisplay.variable,
+  sourceSerif4.variable,
+].join(' ')
 
 export const metadata: Metadata = {
   title: {
@@ -42,7 +80,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="id" className={fontVariables} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <Providers>{children}</Providers>

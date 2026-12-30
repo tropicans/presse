@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -135,9 +134,9 @@ export default function AdminLoginPage() {
           </div>
 
           <div className="admin-login-footer">
-            <Link href="/" className="admin-login-backlink">
-              ← Kembali ke Beranda
-            </Link>
+            <span className="admin-login-note">
+              Akses khusus pengelola Form yang terdaftar.
+            </span>
           </div>
         </div>
       </div>

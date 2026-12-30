@@ -232,31 +232,32 @@ export default function AdminFormEditor({ formId }: Props) {
     }, 0)
   }
 
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true)
-      setError(null)
+  const loadForm = async () => {
+    setLoading(true)
+    setError(null)
 
-      try {
-        const res = await fetch(`/api/admin/forms/${formId}`)
-        const json = await res.json()
+    try {
+      const res = await fetch(`/api/admin/forms/${formId}`)
+      const json = await res.json()
 
-        if (!res.ok) {
-          setError(json.error || 'Gagal memuat form')
-          return
-        }
-
-        setForm(json.data)
-        setLastSavedSnapshot(createFormSnapshot(json.data))
-        setActiveStepTab(json.data.pages[0]?.id ?? 'all')
-      } catch {
-        setError('Gagal memuat form')
-      } finally {
-        setLoading(false)
+      if (!res.ok) {
+        setError(json.error || 'Gagal memuat form')
+        return
       }
-    }
 
-    load()
+      setForm(json.data)
+      setLastSavedSnapshot(createFormSnapshot(json.data))
+      setActiveStepTab(json.data.pages[0]?.id ?? 'all')
+    } catch {
+      setError('Gagal memuat form. Periksa koneksi lalu coba lagi.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadForm()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formId])
 
   useEffect(() => {
@@ -934,11 +935,34 @@ export default function AdminFormEditor({ formId }: Props) {
   }, [form, isDirty, saving])
 
   if (loading) {
-    return <div className="admin-wrapper"><div className="admin-empty"><p>Memuat editor...</p></div></div>
+    return (
+      <main className="admin-wrapper">
+        <div className="editorial-editor-state-card" aria-busy="true">
+          <div className="admin-skeleton-line medium" />
+          <div className="admin-skeleton-line full" />
+          <p>Memuat editor formulir...</p>
+        </div>
+      </main>
+    )
   }
 
   if (!form) {
-    return <div className="admin-wrapper"><div className="admin-empty"><p>{error || 'Form tidak ditemukan'}</p></div></div>
+    return (
+      <main className="admin-wrapper">
+        <div className="editorial-editor-state-card" role="alert">
+          <h1 className="editorial-editor-title">Form Tidak Dapat Dimuat</h1>
+          <p>{error || 'Form tidak ditemukan'}</p>
+          <div className="admin-empty-state-actions">
+            <button type="button" className="admin-primary-btn" onClick={() => void loadForm()}>
+              Coba Lagi
+            </button>
+            <Link href="/admin/forms" className="admin-secondary-btn">
+              Kembali ke Daftar Form
+            </Link>
+          </div>
+        </div>
+      </main>
+    )
   }
 
   const publicFormPath = getPublicFormPath(form, isDirty)
@@ -960,7 +984,7 @@ export default function AdminFormEditor({ formId }: Props) {
           <div className="editorial-form-editor-divider" aria-hidden="true" />
 
           <Link href="/admin/forms" className="editorial-form-editor-backlink" onClick={(e) => handleLinkClick(e, '/admin/forms')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
             </svg>
             <span>Kembali ke daftar</span>
@@ -1008,12 +1032,14 @@ export default function AdminFormEditor({ formId }: Props) {
         </div>
       </header>
 
-      <div className="editorial-form-editor-content">
+      <main className="editorial-form-editor-content">
         {(message || error) && (
-          <div className={`admin-builder-alert ${error ? 'error' : 'success'}`}>
+          <div className={`admin-builder-alert ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>
             {error || message}
           </div>
         )}
+
+        <h1 className="editorial-editor-title">{form.title || 'Editor Formulir'}</h1>
 
         <div className="editorial-form-editor-statusbar" aria-live="polite">
           <div className="editorial-form-editor-statusbar-info">
@@ -1251,7 +1277,7 @@ export default function AdminFormEditor({ formId }: Props) {
                       href={publicFormPath}
                       className="admin-link-btn"
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       Lihat form publik
                     </Link>
@@ -1285,7 +1311,7 @@ export default function AdminFormEditor({ formId }: Props) {
                   title="Pecah setiap pertanyaan ke langkahnya masing-masing secara berurutan"
                   disabled={!form.fields || form.fields.length === 0}
                 >
-                  ⚡ Pecah 1 Pertanyaan / Langkah
+                  Pecah 1 Pertanyaan / Langkah
                 </button>
                 <button
                   type="button"
@@ -1347,7 +1373,7 @@ export default function AdminFormEditor({ formId }: Props) {
               }}
             >
               <div className="admin-outline-header-left">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <line x1="8" y1="6" x2="21" y2="6" />
                   <line x1="8" y1="12" x2="21" y2="12" />
                   <line x1="8" y1="18" x2="21" y2="18" />
@@ -1401,11 +1427,29 @@ export default function AdminFormEditor({ formId }: Props) {
             )}
           </div>
           <div className="admin-step-tabs-container">
-            <div className="admin-step-tabs" role="tablist" aria-label="Navigasi Langkah Formulir">
+            <div
+              className="admin-step-tabs"
+              role="tablist"
+              aria-label="Navigasi Langkah Formulir"
+              onKeyDown={(e) => {
+                const tabIds = ['all', ...form.pages.map((p) => p.id)]
+                const currentIdx = tabIds.indexOf(activeStepTab)
+                if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  const next = tabIds[(currentIdx + 1) % tabIds.length]
+                  setActiveStepTab(next)
+                } else if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  const prev = tabIds[(currentIdx - 1 + tabIds.length) % tabIds.length]
+                  setActiveStepTab(prev)
+                }
+              }}
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeStepTab === 'all'}
+                aria-controls="editor-fields-panel"
                 className={`admin-step-tab ${activeStepTab === 'all' ? 'active' : ''}`}
                 onClick={() => setActiveStepTab('all')}
               >
@@ -1421,6 +1465,7 @@ export default function AdminFormEditor({ formId }: Props) {
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-controls="editor-fields-panel"
                     className={`admin-step-tab ${isActive ? 'active' : ''}`}
                     onClick={() => setActiveStepTab(page.id)}
                   >
@@ -1440,7 +1485,7 @@ export default function AdminFormEditor({ formId }: Props) {
             <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
               <span className="admin-builder-toolbar-target-pill">
                 {autoNewStepOnAdd
-                  ? '⚡ Mode 1 Pertanyaan 1 Langkah Aktif (Pertanyaan baru otomatis dibuatkan langkah baru)'
+                  ? 'Mode 1 Pertanyaan 1 Langkah Aktif (Pertanyaan baru otomatis dibuatkan langkah baru)'
                   : activeStepTab === 'all'
                     ? `Menambahkan ke: ${getStepLabel(form.pages[form.pages.length - 1]?.id ?? '')}`
                     : `Menambahkan ke: ${getStepLabel(activeStepTab)}`}
@@ -1465,7 +1510,7 @@ export default function AdminFormEditor({ formId }: Props) {
               </button>
             ))}
           </div>
-          <div className="admin-builder-fields">
+          <div id="editor-fields-panel" role="tabpanel" className="admin-builder-fields">
             <div className="admin-builder-mass-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.82rem', color: 'var(--ledger-muted)', fontWeight: 600 }}>
                 {visibleFields.length} pertanyaan {activeStepTab !== 'all' ? 'di langkah ini' : 'total'}
@@ -1582,7 +1627,7 @@ export default function AdminFormEditor({ formId }: Props) {
                         title="Duplikasi pertanyaan ini"
                         aria-label={`Duplikasi field ${field.label || field.name}`}
                       >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                         </svg>
@@ -1964,7 +2009,7 @@ export default function AdminFormEditor({ formId }: Props) {
             </div>
           </section>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

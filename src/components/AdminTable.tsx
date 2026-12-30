@@ -26,7 +26,7 @@ interface ApiResponse {
 
 const numberFormatter = new Intl.NumberFormat('id-ID')
 
-export default function AdminTable() {
+export default function AdminTable({ isSuperAdmin = false }: { isSuperAdmin?: boolean } = {}) {
   const [data, setData] = useState<Attendance[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -199,6 +199,18 @@ export default function AdminTable() {
     return () => clearInterval(interval)
   }, [fetchData])
 
+  useEffect(() => {
+    if (!pendingDeleteAttendance && !pendingBulkDelete) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && deletingId === null) {
+        setPendingDeleteAttendance(null)
+        setPendingBulkDelete(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pendingDeleteAttendance, pendingBulkDelete, deletingId])
+
   const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(event.target.value)
     setPage(1)
@@ -254,7 +266,7 @@ export default function AdminTable() {
             onClick={() => signOut({ callbackUrl: '/admin/login' })}
             aria-label="Logout"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <path d="M16 17l5-5-5-5" />
               <path d="M21 12H9" />
@@ -267,12 +279,12 @@ export default function AdminTable() {
         <aside className="forms-dashboard-sidebar" aria-label="Sidebar attendance">
           <div className="forms-dashboard-sidebar-head">
             <h2>Kehadiran</h2>
-            <p>Seminar Evaluasi CPNS</p>
+            <p>Presensi &amp; Daftar Hadir</p>
           </div>
 
-          <nav className="forms-dashboard-sidebar-nav">
-            <Link href="/admin" className="active">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <nav className="forms-dashboard-sidebar-nav" aria-label="Navigasi kehadiran">
+            <Link href="/admin" className="active" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 5h16" />
                 <path d="M4 12h16" />
                 <path d="M4 19h16" />
@@ -280,7 +292,7 @@ export default function AdminTable() {
               <span>Kehadiran</span>
             </Link>
             <Link href="/admin#attendance-dashboard-table" className="sidebar-sub-nav">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -289,7 +301,7 @@ export default function AdminTable() {
               <span>Tabel Peserta</span>
             </Link>
             <Link href="/admin/forms">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="7" height="7" rx="1.5" />
                 <rect x="14" y="3" width="7" height="7" rx="1.5" />
                 <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -297,15 +309,17 @@ export default function AdminTable() {
               </svg>
               <span>Formulir</span>
             </Link>
-            <Link href="/admin/users">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-              <span>Pengguna / Tim</span>
-            </Link>
+            {isSuperAdmin && (
+              <Link href="/admin/users">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Pengguna / Tim</span>
+              </Link>
+            )}
           </nav>
 
           <button
@@ -316,19 +330,22 @@ export default function AdminTable() {
           >
             {exporting ? (
               <>
-                <span className="spinner" />
+                <span className="spinner" aria-hidden="true" />
                 <span>Mengunduh...</span>
               </>
             ) : (
-              <>
-                <span>↓</span>
-                <span>Unduh Excel</span>
-              </>
+              <span>Unduh Excel</span>
             )}
           </button>
 
           <div className="forms-dashboard-sidebar-foot">
-            <Link href="/admin/login">Kembali ke akses admin</Link>
+            <button
+              type="button"
+              className="forms-dashboard-secondary-button"
+              onClick={() => signOut({ callbackUrl: '/admin/login' })}
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 
@@ -514,6 +531,20 @@ export default function AdminTable() {
                     ))}
                   </tbody>
                 </table>
+              ) : error ? (
+                <div className="forms-dashboard-empty-state" role="alert">
+                  <h3>Gagal Memuat Data Kehadiran</h3>
+                  <p>{error}</p>
+                  <div className="admin-empty-state-actions">
+                    <button
+                      type="button"
+                      className="forms-dashboard-primary-button"
+                      onClick={() => void fetchData()}
+                    >
+                      Coba Lagi
+                    </button>
+                  </div>
+                </div>
               ) : data.length === 0 ? (
                 <div className="forms-dashboard-empty-state">
                   <h3>Belum ada data</h3>
@@ -627,7 +658,7 @@ export default function AdminTable() {
                     disabled={page <= 1}
                     className="forms-dashboard-action-link"
                   >
-                    ← Sebelumnya
+                    Sebelumnya
                   </button>
                   <button
                     type="button"
@@ -635,7 +666,7 @@ export default function AdminTable() {
                     disabled={page >= totalPages}
                     className="forms-dashboard-action-link"
                   >
-                    Selanjutnya →
+                    Selanjutnya
                   </button>
                 </div>
               </div>
@@ -779,8 +810,8 @@ export default function AdminTable() {
       )}
 
       <nav className="forms-mobile-nav" aria-label="Navigasi bawah mobile">
-        <Link href="/admin" className="forms-mobile-nav-link active">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <Link href="/admin" className="forms-mobile-nav-link active" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 5h16" />
             <path d="M4 12h16" />
             <path d="M4 19h16" />
@@ -788,7 +819,7 @@ export default function AdminTable() {
           <span>Kehadiran</span>
         </Link>
         <Link href="/admin/forms" className="forms-mobile-nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="7" rx="1.5" />
             <rect x="14" y="3" width="7" height="7" rx="1.5" />
             <rect x="3" y="14" width="7" height="7" rx="1.5" />
@@ -796,6 +827,17 @@ export default function AdminTable() {
           </svg>
           <span>Formulir</span>
         </Link>
+        {isSuperAdmin && (
+          <Link href="/admin/users" className="forms-mobile-nav-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span>Tim</span>
+          </Link>
+        )}
       </nav>
     </div>
   )

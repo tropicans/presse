@@ -157,6 +157,11 @@ export default function SearchableSelect({
     }
   }
 
+  const listboxId = `${id ?? name ?? 'searchable-select'}-listbox`
+  const activeOptionId = isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length
+    ? `${listboxId}-opt-${highlightedIndex}`
+    : undefined
+
   return (
     <div
       ref={containerRef}
@@ -166,8 +171,11 @@ export default function SearchableSelect({
       <button
         type="button"
         id={id}
+        role="combobox"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={activeOptionId}
         aria-describedby={ariaDescribedby}
         onClick={toggleDropdown}
         className={`${className} searchable-select-trigger`}
@@ -231,7 +239,7 @@ export default function SearchableSelect({
               }}
             />
           </div>
-          <div className="searchable-select-options-list" role="listbox">
+          <div id={listboxId} className="searchable-select-options-list" role="listbox">
             {filteredOptions.length > 0 ? (
               filteredOptions.map((opt, index) => {
                 const isSelected = opt.value === value
@@ -239,6 +247,7 @@ export default function SearchableSelect({
                 return (
                   <div
                     key={`${opt.value}-${index}`}
+                    id={`${listboxId}-opt-${index}`}
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => handleOptionClick(opt.value)}

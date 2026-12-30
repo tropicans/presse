@@ -48,15 +48,15 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
   return (
     <div className="success-wrapper public-ledger-success-page">
 
-      <div className="success-card public-ledger-success-card">
-        <div className="success-icon">
+      <main className="success-card public-ledger-success-card">
+        <div className="success-icon" aria-hidden="true">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </div>
         <h1 className="success-title">Konfirmasi Pengiriman</h1>
         {submissionId && (
-          <p style={{ margin: '0 0 16px', fontFamily: 'var(--font-family-mono)', fontSize: '0.75rem', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
+          <p className="success-submission-id">
             [ ID: {submissionId} ]
           </p>
         )}
@@ -96,11 +96,11 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
             </Link>
           )}
         </div>
-        <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--border-color, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: 0.6, fontSize: '0.78rem' }}>
+        <footer className="success-powered-footer">
           <FormLogo size={16} />
-          <span>Powered by <strong style={{ color: 'var(--text-primary)' }}>Form</strong></span>
-        </div>
-      </div>
+          <span>Powered by <strong>Form</strong></span>
+        </footer>
+      </main>
     </div>
   )
 }

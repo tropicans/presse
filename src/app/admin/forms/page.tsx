@@ -9,5 +9,5 @@ export default async function AdminFormsPage() {
     redirect('/admin/login')
   }
 
-  return <AdminFormsList />
+  return <AdminFormsList isSuperAdmin={Boolean(session.user?.isSuperAdmin)} />
 }
