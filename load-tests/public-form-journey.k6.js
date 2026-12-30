@@ -95,20 +95,29 @@ function buildHeaders(vuId, step) {
 }
 
 function buildTextValue(field, runId, vuId) {
-  switch (field.name) {
-    case 'namaLengkap':
-      return `Load Test User ${vuId}`
-    case 'nipNrp':
-      return `${runId}${String(vuId).padStart(6, '0')}`
-    case 'jabatan':
-      return 'Peserta Load Test'
-    case 'unitKerja':
-      return 'Tim Uji Beban'
-    case 'email':
-      return `loadtest+${runId}-${vuId}@example.com`
-    default:
-      return `${field.label || field.name} ${runId}-${vuId}`.slice(0, field.maxLength || 120)
+  const lowerName = String(field.name || '').toLowerCase()
+  const lowerLabel = String(field.label || '').toLowerCase()
+
+  if (field.name === 'namaLengkap') {
+    return `Load Test User ${vuId}`
   }
+  if (field.name === 'nipNrp' || lowerLabel.includes('nip')) {
+    return `1990${String(runId).padStart(8, '0').slice(-8)}${String(vuId).padStart(6, '0').slice(-6)}`
+  }
+  if (field.name === 'jabatan') {
+    return 'Peserta Load Test'
+  }
+  if (field.name === 'unitKerja') {
+    return 'Tim Uji Beban'
+  }
+  if (field.name === 'email' || lowerName.includes('email') || lowerLabel.includes('email')) {
+    return `loadtest+${runId}-${vuId}@example.com`
+  }
+  if (lowerName.includes('phone') || lowerName.includes('whatsapp') || lowerLabel.includes('whatsapp') || lowerLabel.includes('telepon')) {
+    return `0812${String(vuId).padStart(8, '0').slice(-8)}`
+  }
+
+  return `${field.label || field.name} ${runId}-${vuId}`.slice(0, field.maxLength || 120)
 }
 
 function buildPayload(form, runId, vuId) {
@@ -120,7 +129,16 @@ function buildPayload(form, runId, vuId) {
       continue
     }
 
-    if (field.type === 'radio' || field.type === 'likert') {
+    if (field.type === 'checkbox') {
+      payload[field.name] = 'true'
+      continue
+    }
+
+    if (field.type === 'file') {
+      continue
+    }
+
+    if (field.type === 'radio' || field.type === 'likert' || field.type === 'select') {
       const preferredValue = field.name === 'participantType' ? PARTICIPANT_TYPE : ''
       payload[field.name] = pickOption(field.options, preferredValue)
       continue
@@ -151,6 +169,10 @@ export function setup() {
 
   if (!form?.slug || !Array.isArray(form?.fields)) {
     fail('Response form publik tidak valid untuk dipakai load test')
+  }
+
+  if (SUBMIT_FORM && form.fields.some((field) => field.type === 'file' && field.required)) {
+    console.warn(`Form ${FORM_SLUG} memiliki field file wajib; set SUBMIT_FORM=false atau siapkan file upload terlebih dahulu.`)
   }
 
   return {

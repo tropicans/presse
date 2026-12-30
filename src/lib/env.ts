@@ -17,6 +17,25 @@ export function readRequiredEnvList(env: EnvSource, name: string): string[] {
     .filter(Boolean)
 }
 
+export function readPositiveIntEnv(
+  env: EnvSource,
+  name: string,
+  fallback: number,
+  max: number
+): number {
+  const raw = env[name]?.trim()
+  if (!raw || !/^\d+$/.test(raw)) {
+    return fallback
+  }
+
+  const parsed = Number.parseInt(raw, 10)
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return fallback
+  }
+
+  return Math.min(parsed, max)
+}
+
 const STORAGE_BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/
 
 export interface StorageConfig {

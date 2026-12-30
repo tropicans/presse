@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import { readPositiveIntEnv } from '@/lib/env'
 import { getPublicFormBySlug } from '@/lib/forms'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
 import { recordFileUpload } from '@/lib/file-storage'
 import { stripImageMetadata } from '@/lib/image-exif'
 import { PayloadTooLargeError, readLimitedFormData } from '@/lib/stream-limit'
 
-const UPLOAD_RATE_LIMIT = { limit: 30, windowMs: 600_000 } // 30 uploads per 10 minutes per IP
 const MAX_REQUEST_BYTES = 55 * 1024 * 1024
+
+function getUploadRateLimit() {
+  return {
+    limit: readPositiveIntEnv(process.env, 'PUBLIC_UPLOAD_RATE_LIMIT', 30, 5_000),
+    windowMs: 600_000, // 10 minutes
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,8 +31,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const uploadRateLimit = getUploadRateLimit()
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`public-file-upload:${ip}`, UPLOAD_RATE_LIMIT)
+    const rl = rateLimit(`public-file-upload:${ip}`, uploadRateLimit)
 
     if (!rl.allowed) {
       return NextResponse.json(
@@ -34,7 +42,7 @@ export async function POST(request: NextRequest) {
           status: 429,
           headers: {
             'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
-            'X-RateLimit-Limit': String(UPLOAD_RATE_LIMIT.limit),
+            'X-RateLimit-Limit': String(uploadRateLimit.limit),
             'X-RateLimit-Remaining': '0',
           },
         },

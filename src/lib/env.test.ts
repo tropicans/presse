@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getAppBaseUrl, getStorageConfig, readRequiredEnv, readRequiredEnvList } from './env'
+import { getAppBaseUrl, getStorageConfig, readPositiveIntEnv, readRequiredEnv, readRequiredEnvList } from './env'
 
 describe('env validation', () => {
   it('throws for missing required env', () => {
@@ -159,6 +159,22 @@ describe('env validation', () => {
 
     it('throws for a hostile MINIO_BUCKET', () => {
       expect(() => getStorageConfig({ ...base, MINIO_BUCKET: '../etc' })).toThrow(/MINIO_BUCKET tidak valid/)
+    })
+  })
+
+  describe('readPositiveIntEnv', () => {
+    it('returns fallback when missing, blank, non-numeric, zero, or negative', () => {
+      expect(readPositiveIntEnv({}, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: '   ' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: 'abc' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: '0' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: '-10' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: '12.5' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5)
+    })
+
+    it('parses valid positive integers and clamps to max', () => {
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: ' 120 ' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(120)
+      expect(readPositiveIntEnv({ PUBLIC_SUBMIT_RATE_LIMIT: '99999' }, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5000)).toBe(5000)
     })
   })
 })

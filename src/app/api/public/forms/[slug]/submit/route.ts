@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { readPositiveIntEnv } from '@/lib/env'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
 import { createPublicFormSubmission, FormSubmissionError } from '@/lib/forms'
 
-const POST_RATE_LIMIT = { limit: 5, windowMs: 60_000 }
+const VALID_SLUG_PATTERN = /^[a-z0-9-]+$/
+const MAX_SLUG_LENGTH = 120
+
+function getPostRateLimit() {
+  return {
+    limit: readPositiveIntEnv(process.env, 'PUBLIC_SUBMIT_RATE_LIMIT', 5, 5_000),
+    windowMs: 60_000,
+  }
+}
 
 interface RouteContext {
   params: Promise<{
@@ -12,8 +21,14 @@ interface RouteContext {
 
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
+    const { slug } = await context.params
+    if (!slug || slug.length > MAX_SLUG_LENGTH || !VALID_SLUG_PATTERN.test(slug)) {
+      return NextResponse.json({ error: 'Form tidak ditemukan' }, { status: 404 })
+    }
+
+    const postRateLimit = getPostRateLimit()
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`public-form:${ip}`, POST_RATE_LIMIT)
+    const rl = rateLimit(`public-form:${slug}:${ip}`, postRateLimit)
 
     if (!rl.allowed) {
       return NextResponse.json(
@@ -22,14 +37,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
           status: 429,
           headers: {
             'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
-            'X-RateLimit-Limit': String(POST_RATE_LIMIT.limit),
+            'X-RateLimit-Limit': String(postRateLimit.limit),
             'X-RateLimit-Remaining': '0',
           },
         }
       )
     }
 
-    const { slug } = await context.params
     let body: unknown
     try {
       body = await request.json()
