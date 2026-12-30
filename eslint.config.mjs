@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     ".agents/**",
     ".agent/**",
     ".opencode/**",
+    ".trunk/**",
     "next-env.d.ts",
   ]),
 ]);

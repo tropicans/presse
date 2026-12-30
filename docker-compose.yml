@@ -94,7 +94,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}
     volumes:
-      - minio_data:/data
+      - ${MINIO_DATA_VOLUME:-minio_data}:/data
     healthcheck:
       test: ["CMD", "silo", "healthcheck", "ready"]
       interval: 5s

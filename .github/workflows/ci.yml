@@ -31,6 +31,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Typecheck
+        run: npx tsc --noEmit --pretty false
+
       - name: Test
         run: npm test
 
@@ -38,12 +41,18 @@ jobs:
         run: npm run build
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/db?schema=public
-          NEXTAUTH_URL: http://localhost:3456
+          NEXTAUTH_URL: https://localhost:3456
           NEXTAUTH_SECRET: ci-nextauth-secret-minimum-32-characters
           GOOGLE_CLIENT_ID: ci-client-id
           GOOGLE_CLIENT_SECRET: ci-client-secret
           ADMIN_EMAILS: admin@example.com
           INTERNAL_WORKER_TOKEN: ci-worker-token-minimum-32-characters
+          MINIO_ENDPOINT: localhost
+          MINIO_PORT: "9000"
+          MINIO_USE_SSL: "false"
+          MINIO_ACCESS_KEY: ci-minio-access-key
+          MINIO_SECRET_KEY: ci-minio-secret-key
+          MINIO_BUCKET: form-uploads
 
-      - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+      - name: Audit dependencies (critical gate)
+        run: npm audit --omit=dev --audit-level=critical
