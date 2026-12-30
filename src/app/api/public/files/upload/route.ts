@@ -5,6 +5,7 @@ import { getPublicFormBySlug } from '@/lib/forms'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
 import { recordFileUpload } from '@/lib/file-storage'
 import { stripImageMetadata } from '@/lib/image-exif'
+import { PayloadTooLargeError, readLimitedFormData } from '@/lib/stream-limit'
 
 const UPLOAD_RATE_LIMIT = { limit: 30, windowMs: 600_000 } // 30 uploads per 10 minutes per IP
 const MAX_REQUEST_BYTES = 55 * 1024 * 1024
@@ -42,8 +43,11 @@ export async function POST(request: NextRequest) {
 
     let formData: FormData
     try {
-      formData = await request.formData()
-    } catch {
+      formData = await readLimitedFormData(request, MAX_REQUEST_BYTES)
+    } catch (err) {
+      if (err instanceof PayloadTooLargeError) {
+        return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+      }
       return NextResponse.json(
         { error: 'Payload tidak valid. Gunakan format multipart/form-data.' },
         { status: 400 },
@@ -128,6 +132,8 @@ export async function POST(request: NextRequest) {
     // Spool file to Postgres. Even if MinIO is degraded/down, this succeeds.
     await recordFileUpload({
       fileId,
+      formId: form.id,
+      fieldId: field.id,
       originalFilename,
       sanitizedFilename,
       mime,

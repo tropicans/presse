@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminSession } from '@/lib/auth'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
 import { acceptAdminInvitation } from '@/lib/admin-invitations'
+import { isAllowedOrigin } from '@/lib/csrf'
 import { getClientIp, rateLimit } from '@/lib/rate-limit'
 
 const ACCEPT_RATE_LIMIT = { limit: 10, windowMs: 60_000 } // 10 requests per minute per IP
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const ip = getClientIp(req.headers)
   const rl = rateLimit(`invite-accept:${ip}`, ACCEPT_RATE_LIMIT)
   if (!rl.allowed) {
@@ -22,7 +28,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const session = await getAdminSession()
+  const session = await getServerSession(authOptions)
 
   if (!session?.user?.email) {
     return NextResponse.json(

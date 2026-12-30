@@ -89,10 +89,12 @@ services:
     restart: unless-stopped
     command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
     environment:
-      # TODO(security): Use a dedicated least-privilege service account for `app`
-      # in production instead of reusing MINIO_ROOT_USER / MINIO_ROOT_PASSWORD.
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}
+      # TODO(security): Rotate to separate MINIO_ROOT_USER / MINIO_ROOT_PASSWORD
+      # and a scoped MINIO_ACCESS_KEY / MINIO_SECRET_KEY service account for `app`
+      # in production; defaults fall back to MINIO_ACCESS_KEY / MINIO_SECRET_KEY
+      # so existing deployments continue working unchanged.
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}}
     volumes:
       - ${MINIO_DATA_VOLUME:-minio_data}:/data
     healthcheck:

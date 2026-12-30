@@ -64,6 +64,8 @@ export interface ServingFileResult {
 
 export interface RecordFileUploadInput {
   fileId: string
+  formId?: string | null
+  fieldId?: string | null
   originalFilename: string
   sanitizedFilename: string
   mime: string
@@ -92,6 +94,7 @@ export async function recordFileUpload(
       INSERT INTO "submission_files" (
         id,
         submission_id,
+        form_id,
         field_id,
         original_filename,
         sanitized_filename,
@@ -107,7 +110,8 @@ export async function recordFileUpload(
       ) VALUES (
         ${input.fileId},
         NULL,
-        NULL,
+        ${input.formId ?? null},
+        ${input.fieldId ?? null},
         ${input.originalFilename},
         ${input.sanitizedFilename},
         ${input.mime},
@@ -233,9 +237,32 @@ export async function getFileForServing(fileId: string): Promise<ServingFileResu
 }
 
 export interface LinkFilesToSubmissionInput {
+  formId?: string | null
   submissionId: string
   fieldId: string
   fileIds: string[]
+}
+
+export async function verifyFilesEligibleForSubmission(input: {
+  formId: string
+  fieldId: string
+  fileIds: string[]
+}): Promise<boolean> {
+  if (!input.fileIds || input.fileIds.length === 0) {
+    return true
+  }
+
+  const rows = await prisma.$queryRaw<Array<{ cnt: number }>>`
+    SELECT COUNT(*)::int AS cnt
+    FROM "submission_files"
+    WHERE id = ANY(${input.fileIds})
+      AND status IN ('PENDING_UPLOAD', 'SYNCED')
+      AND submission_id IS NULL
+      AND (form_id IS NULL OR form_id = ${input.formId})
+      AND (field_id IS NULL OR field_id = ${input.fieldId})
+  `
+
+  return Number(rows[0]?.cnt ?? 0) === input.fileIds.length
 }
 
 export async function linkFilesToSubmission(
@@ -256,6 +283,8 @@ export async function linkFilesToSubmission(
     WHERE id = ANY(${input.fileIds})
       AND status IN ('PENDING_UPLOAD', 'SYNCED')
       AND submission_id IS NULL
+      AND (${input.formId ?? null}::text IS NULL OR form_id IS NULL OR form_id = ${input.formId ?? null})
+      AND (field_id IS NULL OR field_id = ${input.fieldId})
   `
 
   if (updatedCount !== input.fileIds.length) {

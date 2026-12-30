@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
+import { isAllowedOrigin } from '@/lib/csrf'
 import {
   deleteAdminFormSubmission,
   FormSubmissionError,
@@ -7,6 +8,8 @@ import {
   normalizeAdminSubmissionFilters,
   normalizeAdminSubmissionPagination,
 } from '@/lib/forms'
+
+const MAX_BATCH_DELETE_IDS = 100
 
 interface RouteContext {
   params: Promise<{
@@ -58,6 +61,10 @@ export async function GET(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(request: Request, context: RouteContext) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session) {
@@ -76,6 +83,13 @@ export async function DELETE(request: Request, context: RouteContext) {
     const submissionIds = submissionIdParam.split(',').map((s) => s.trim()).filter(Boolean)
     if (submissionIds.length === 0) {
       return NextResponse.json({ error: 'submissionId tidak valid' }, { status: 400 })
+    }
+
+    if (submissionIds.length > MAX_BATCH_DELETE_IDS) {
+      return NextResponse.json(
+        { error: `Maksimal ${MAX_BATCH_DELETE_IDS} submission dapat dihapus sekaligus` },
+        { status: 400 },
+      )
     }
 
     for (const subId of submissionIds) {

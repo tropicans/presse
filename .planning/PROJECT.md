@@ -7,14 +7,15 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
-Milestone **v2.6 Comprehensive Security Hardening** in progress (Phases 64-70).
+Milestone **v2.7 Deep Security Debt Remediation** in progress (Phases 71-74).
+Milestone **v2.6 Comprehensive Security Hardening** shipped (2026-12-30, commit `5fd5c13`, ops cleanup `21e8d5a`).
 Milestone **v2.5 UX Audit Remediation & Interaction Polish** shipped (2026-12-30, commit `d0cc229`).
 Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** shipped (2026-12-30, commit `7a2b809`).
 Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
-Phases 1-63 completed across milestones v1.1 - v2.5.
+Phases 1-70 completed across milestones v1.1 - v2.6.
 
 ## Next Milestone Goals
-Complete Milestone v2.6: remediate all Critical/High/Medium/Low defensive security audit findings (`SECURITY-AUDIT.md`) in stages with reproducing tests first, safe dependency upgrades, auth/invite/header/upload/LLM/export/infra hardening, full validation, Docker rebuild, and live verification.
+Complete Milestone v2.7: streaming upload byte-limit wrapper, cross-form `submission_files.form_id` binding + pre-commit eligibility check, `POST`-only invite claim, explicit `Origin`/`Sec-Fetch-Site` CSRF guard, and MinIO root/service-account credential separation.
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { getFormAiAnalysis, generateAndSaveFormAiAnalysis } from '@/lib/ai-analysis'
+import { isAllowedOrigin } from '@/lib/csrf'
 import { rateLimit } from '@/lib/rate-limit'
 
 const AI_ANALYSIS_RATE_LIMIT = { limit: 5, windowMs: 10 * 60_000 }
@@ -37,7 +38,11 @@ export async function GET(_: NextRequest, context: RouteContext) {
   }
 }
 
-export async function POST(_: NextRequest, context: RouteContext) {
+export async function POST(request: NextRequest, context: RouteContext) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session) {

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { revokeAdminInvitation, revokeAdminUser } from '@/lib/admin-invitations'
+import { isAllowedOrigin } from '@/lib/csrf'
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session?.user?.email) {

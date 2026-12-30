@@ -31,6 +31,7 @@ import {
   getFileForServing,
   assertValidFileStatusTransition,
   InvalidFileStatusTransitionError,
+  verifyFilesEligibleForSubmission,
   linkFilesToSubmission,
   getFilesBySubmissionId,
   insertFileUploadJob,
@@ -56,6 +57,8 @@ describe('file-storage', () => {
       const payload = Buffer.from('hello world file content')
       const result = await recordFileUpload({
         fileId: 'file_123',
+        formId: 'form_abc',
+        fieldId: 'field_xyz',
         originalFilename: 'test.pdf',
         sanitizedFilename: 'test-sanitized.pdf',
         mime: 'application/pdf',
@@ -73,9 +76,13 @@ describe('file-storage', () => {
       const [sfStrings, ...sfValues] = txExecuteRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]]
       const sfSql = sfStrings.join('?')
       expect(sfSql).toContain('INSERT INTO "submission_files"')
+      expect(sfSql).toContain('form_id')
+      expect(sfSql).toContain('field_id')
       expect(sfSql).toContain('PENDING_UPLOAD')
       expect(sfSql).toContain("NOW() AT TIME ZONE 'UTC'")
       expect(sfValues).toContain('file_123')
+      expect(sfValues).toContain('form_abc')
+      expect(sfValues).toContain('field_xyz')
       expect(sfValues).toContain('test.pdf')
       expect(sfValues).toContain('test-sanitized.pdf')
       expect(sfValues).toContain('application/pdf')
@@ -230,6 +237,54 @@ describe('file-storage', () => {
     })
   })
 
+  describe('verifyFilesEligibleForSubmission', () => {
+    it('returns true if fileIds is empty without querying', async () => {
+      const eligible = await verifyFilesEligibleForSubmission({
+        formId: 'form_1',
+        fieldId: 'field_1',
+        fileIds: [],
+      })
+
+      expect(eligible).toBe(true)
+      expect(queryRawMock).not.toHaveBeenCalled()
+    })
+
+    it('returns true when count matches fileIds length and enforces form/field/status checks', async () => {
+      queryRawMock.mockResolvedValue([{ cnt: 2 }])
+
+      const eligible = await verifyFilesEligibleForSubmission({
+        formId: 'form_1',
+        fieldId: 'field_1',
+        fileIds: ['file_1', 'file_2'],
+      })
+
+      expect(eligible).toBe(true)
+      expect(queryRawMock).toHaveBeenCalledTimes(1)
+      const [strings, ...values] = queryRawMock.mock.calls[0] as [TemplateStringsArray, ...unknown[]]
+      const sql = strings.join('?')
+      expect(sql).toContain('COUNT(*)::int AS cnt')
+      expect(sql).toContain('FROM "submission_files"')
+      expect(sql).toContain("status IN ('PENDING_UPLOAD', 'SYNCED')")
+      expect(sql).toContain('submission_id IS NULL')
+      expect(sql).toContain('(form_id IS NULL OR form_id = ?)')
+      expect(sql).toContain('(field_id IS NULL OR field_id = ?)')
+      expect(values).toContain('form_1')
+      expect(values).toContain('field_1')
+    })
+
+    it('returns false when count does not match fileIds length', async () => {
+      queryRawMock.mockResolvedValue([{ cnt: 1 }])
+
+      const eligible = await verifyFilesEligibleForSubmission({
+        formId: 'form_1',
+        fieldId: 'field_1',
+        fileIds: ['file_1', 'file_2'],
+      })
+
+      expect(eligible).toBe(false)
+    })
+  })
+
   describe('linkFilesToSubmission', () => {
     it('returns 0 if fileIds is empty without executing query', async () => {
       const count = await linkFilesToSubmission({
@@ -246,6 +301,7 @@ describe('file-storage', () => {
       executeRawMock.mockResolvedValue(2)
 
       const count = await linkFilesToSubmission({
+        formId: 'form_123',
         submissionId: 'sub_123',
         fieldId: 'field_abc',
         fileIds: ['file_1', 'file_2'],
@@ -260,7 +316,10 @@ describe('file-storage', () => {
       expect(sql).toContain("CASE WHEN status = 'PENDING_UPLOAD' THEN 'QUEUED' ELSE status END")
       expect(sql).toContain("status IN ('PENDING_UPLOAD', 'SYNCED')")
       expect(sql).toContain('submission_id IS NULL')
+      expect(sql).toContain('form_id IS NULL OR form_id = ?')
+      expect(sql).toContain('field_id IS NULL OR field_id = ?')
       expect(sql).toContain("NOW() AT TIME ZONE 'UTC'")
+      expect(values).toContain('form_123')
       expect(values).toContain('sub_123')
       expect(values).toContain('field_abc')
     })

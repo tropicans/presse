@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { createAdminInvitation } from '@/lib/admin-invitations'
+import { isAllowedOrigin } from '@/lib/csrf'
 import { getAppBaseUrl } from '@/lib/env'
 
 const ALLOWED_INVITE_ERROR_FRAGMENTS = [
@@ -11,6 +12,10 @@ const ALLOWED_INVITE_ERROR_FRAGMENTS = [
 ]
 
 export async function POST(req: NextRequest) {
+  if (!isAllowedOrigin(req)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session?.user?.email) {

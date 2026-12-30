@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
+import { isAllowedOrigin } from '@/lib/csrf'
 import { deleteAdminForm, FormSubmissionError, getAdminFormDetail, updateAdminForm } from '@/lib/forms'
 
 interface RouteContext {
@@ -26,6 +27,10 @@ export async function GET(_: NextRequest, context: RouteContext) {
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session) {
@@ -34,8 +39,18 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params
-    const body = await request.json()
-    const form = await updateAdminForm(id, body)
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'Format data JSON tidak valid' }, { status: 400 })
+    }
+
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Format data JSON tidak valid' }, { status: 400 })
+    }
+
+    const form = await updateAdminForm(id, body as Parameters<typeof updateAdminForm>[1])
 
     return NextResponse.json({ data: form })
   } catch (error) {
@@ -48,7 +63,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 }
 
-export async function DELETE(_: NextRequest, context: RouteContext) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const session = await getAdminSession()
 
   if (!session) {

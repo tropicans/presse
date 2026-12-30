@@ -3,8 +3,10 @@ import { validateFormSubmission, FormSubmissionError } from '@/lib/forms'
 import type { PublicFormDefinition } from '@/lib/forms'
 
 const linkFilesToSubmissionMock = vi.fn()
+const verifyFilesEligibleForSubmissionMock = vi.fn().mockResolvedValue(true)
 vi.mock('@/lib/file-storage', () => ({
   linkFilesToSubmission: (...args: unknown[]) => linkFilesToSubmissionMock(...args),
+  verifyFilesEligibleForSubmission: (...args: unknown[]) => verifyFilesEligibleForSubmissionMock(...args),
   InvalidFileStatusTransitionError: class InvalidFileStatusTransitionError extends Error {},
 }))
 
@@ -57,12 +59,21 @@ describe('Public Upload & Submission Validation Flow (Phase 49)', () => {
     }
   })
 
-  it('accepts submission when required file has valid fileId', () => {
+  it('accepts submission when required file has valid UUID fileId', () => {
+    const validFileId = '11111111-1111-4111-8111-111111111111'
     const values = validateFormSubmission(mockForm, {
-      dokumenKtp: 'file_id_valid_123',
+      dokumenKtp: validFileId,
     })
 
-    expect(values.dokumenKtp).toBe('file_id_valid_123')
+    expect(values.dokumenKtp).toBe(validFileId)
     expect(values.dokumenOpsional).toBe('')
+  })
+
+  it('rejects submission when fileId is not a valid UUID', () => {
+    expect(() => {
+      validateFormSubmission(mockForm, {
+        dokumenKtp: 'file_id_valid_123',
+      })
+    }).toThrow(FormSubmissionError)
   })
 })

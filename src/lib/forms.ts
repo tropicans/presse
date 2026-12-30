@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs'
 import { prisma } from '@/lib/prisma'
 import {
   linkFilesToSubmission,
+  verifyFilesEligibleForSubmission,
   InvalidFileStatusTransitionError,
   deleteSubmissionFiles,
 } from '@/lib/file-storage'
@@ -23,6 +24,7 @@ import {
 
 const MAX_TEXT_LENGTH = 500
 const MAX_SIGNATURE_LENGTH = 500000
+const FILE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DEFAULT_QUIZ_PASS_PERCENTAGE = 70
 const ADMIN_EXCEL_EXPORT_ROW_LIMIT = 500
 const ATTENDANCE_FORM_SLUG = 'attendance-template'
@@ -2073,6 +2075,9 @@ export function validateFormSubmission(form: PublicFormDefinition, payload: Reco
       if (field.required && !value) {
         throw new FormSubmissionError(`Field "${field.label}" wajib diunggah`, 400)
       }
+      if (value && !FILE_UUID_PATTERN.test(value)) {
+        throw new FormSubmissionError(`ID berkas pada "${field.label}" tidak valid`, 400)
+      }
       values[field.name] = value
       continue
     }
@@ -2495,7 +2500,33 @@ function parseSubmissionJobPayload(payloadJson: JsonValue): SubmissionJobPayload
   }
 }
 
+async function verifySubmissionFileFields(
+  formId: string,
+  fields: FieldRow[],
+  values: Record<string, string>
+) {
+  const fileFields = fields.filter((f) => f.type === 'FILE')
+  for (const field of fileFields) {
+    const fieldName = mapFieldName(field)
+    const fileId = values[fieldName]?.trim()
+    if (fileId) {
+      const eligible = await verifyFilesEligibleForSubmission({
+        formId,
+        fieldId: field.id,
+        fileIds: [fileId],
+      })
+      if (!eligible) {
+        throw new FormSubmissionError(
+          'Berkas yang diunggah tidak valid atau bukan milik formulir ini',
+          400
+        )
+      }
+    }
+  }
+}
+
 async function linkSubmissionFileFields(
+  formId: string,
   fields: FieldRow[],
   values: Record<string, string>,
   submissionId: string
@@ -2507,6 +2538,7 @@ async function linkSubmissionFileFields(
     if (fileId) {
       try {
         await linkFilesToSubmission({
+          formId,
           submissionId,
           fieldId: field.id,
           fileIds: [fileId],
@@ -2526,10 +2558,11 @@ async function createFormsEngineSubmission(
   values: Record<string, string>,
   path: Record<string, unknown> | null = null
 ): Promise<PublicSubmissionResult> {
+  await verifySubmissionFileFields(rows.form.id, rows.fields, values)
   const submissionId = randomId('submission')
 
   await executeRawWithRetry(buildFormSubmissionMutation(rows, values, submissionId, path))
-  await linkSubmissionFileFields(rows.fields, values, submissionId)
+  await linkSubmissionFileFields(rows.form.id, rows.fields, values, submissionId)
 
   return {
     id: submissionId,
@@ -2547,6 +2580,7 @@ async function createWebinarSubmission(
     || sameChoice(participantType, form.settings.branching.internalValue)
 
   try {
+    await verifySubmissionFileFields(rows.form.id, rows.fields, values)
     const submissionId = randomId('submission')
     const submissionMeta = buildSubmissionMeta(form, rows, values)
 
@@ -2565,7 +2599,7 @@ async function createWebinarSubmission(
       await enqueueSubmissionJob(rows, values, submissionId, submissionMeta)
     }
 
-    await linkSubmissionFileFields(rows.fields, values, submissionId)
+    await linkSubmissionFileFields(rows.form.id, rows.fields, values, submissionId)
 
     return {
       id: submissionId,

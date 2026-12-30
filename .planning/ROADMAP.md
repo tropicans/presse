@@ -1,20 +1,18 @@
 # Project Roadmap
 
-## Current Milestone: v2.6 — Comprehensive Security Hardening
+## Current Milestone: v2.7 — Deep Security Debt Remediation
 
-**Goal:** Menutup seluruh temuan audit keamanan defensif (`SECURITY-AUDIT.md`: dependensi kritis, pencabutan sesi JWT, undangan admin, token worker, header HTTP, rate limiting, upload/EXIF/ZIP, prompt injection & PII LLM, formula injection Excel, serta hardening container/Nginx) secara bertahap dimulai dari test reproduksi gagal (RED).
+**Goal:** Menutup debt keamanan lanjutan yang terukur: streaming byte cap pada multipart upload (tanpa dependensi baru), pengikatan `submission_files.form_id` + pre-check kelayakan sebelum commit submit, klaim undangan `POST`-only, guard CSRF `Origin`/`Sec-Fetch-Site`, batas input/batch admin routes, serta pemisahan env root MinIO vs service account.
 
 ### Phases
-- [x] **Phase 64:** Reproducing Security Tests First — RED Phase (`SEC-01`)
-- [x] **Phase 65:** Safe Dependency Upgrades (`npm audit fix`) (`SEC-02`)
-- [x] **Phase 66:** Auth Revocation, Invitation Crypto/Atomicity, Worker Token & Security Headers (`SEC-03..07`)
-- [x] **Phase 67:** Rate Limiting, Upload/EXIF Hardening, Cache Bounds, Atomic File Link & Streaming ZIP (`SEC-08..12`)
-- [x] **Phase 68:** LLM PII/Prompt-Injection Guard, Excel Formula Hardening & API Bounds (`SEC-13..16`)
-- [x] **Phase 69:** Worker Least-Privilege Env, Dockerfile/Compose/Nginx Hardening (`SEC-17`)
-- [x] **Phase 70:** Full Validation, Smart Container Rebuild & Live Security Verification (`SEC-18`)
+- [x] **Phase 71:** Reproducing Tests First — RED Phase (`DEBT-01..05`)
+- [x] **Phase 72:** Streaming Multipart Cap & Cross-Form File Binding + Migration (`DEBT-01`, `DEBT-02`)
+- [x] **Phase 73:** `POST`-Only Invite Claim & Explicit CSRF `Origin` Guard + Admin Route Bounds (`DEBT-03`, `DEBT-04`)
+- [x] **Phase 74:** MinIO Root/Service-Account Env Separation, Validation, Migration Rebuild & Live Verification (`DEBT-05`)
 
 ## Completed Milestones
 
+- [Milestone v2.6: Comprehensive Security Hardening (Shipped: 2026-12-30, `5fd5c13` + `21e8d5a`)](REQUIREMENTS.md) — Phases 64-70
 - [Milestone v2.5: UX Audit Remediation & Interaction Polish (Shipped: 2026-12-30, `d0cc229`)](REQUIREMENTS.md) — Phases 59-63
 - [Milestone v2.4: Editorial Monochrome Unification & antislop-ui Remediation (Shipped: 2026-12-30, `7a2b809`)](REQUIREMENTS.md) — Phases 54-58
 - [Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)](milestones/v2.3-ROADMAP.md) — Phases 46-53

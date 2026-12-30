@@ -175,6 +175,7 @@ model SubmissionJob {
 model SubmissionFile {
   id                String   @id
   submissionId      String?  @map("submission_id")
+  formId            String?  @map("form_id")
   fieldId           String?  @map("field_id")
   originalFilename  String   @map("original_filename")
   sanitizedFilename String   @map("sanitized_filename")
@@ -189,6 +190,7 @@ model SubmissionFile {
   updatedAt         DateTime @default(now()) @map("updated_at")
 
   @@index([submissionId], map: "submission_files_submission_id_idx")
+  @@index([formId, fieldId], map: "submission_files_form_id_field_id_idx")
   @@index([status, createdAt], map: "submission_files_status_created_idx")
   @@index([bucket, objectKey], map: "submission_files_bucket_object_key_key")
   @@map("submission_files")

@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation'
-import { getAdminSession } from '@/lib/auth'
-import { getAdminInvitationByToken, acceptAdminInvitation } from '@/lib/admin-invitations'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { getAdminInvitationByToken } from '@/lib/admin-invitations'
 import AdminInviteClaim from '@/components/AdminInviteClaim'
 
 export default async function AdminInvitePage({
@@ -49,19 +49,14 @@ export default async function AdminInvitePage({
     )
   }
 
-  // Check if user is already logged in
-  const session = await getAdminSession()
-  if (session?.user?.email) {
-    const loggedInEmail = session.user.email.toLowerCase()
-    if (loggedInEmail === invitation.email.toLowerCase()) {
-      // Auto-claim and redirect to forms
-      await acceptAdminInvitation(token, {
-        email: loggedInEmail,
-        name: session.user.name,
-      })
-      redirect('/admin/forms')
-    }
-  }
+  // Check if user is already logged in (without mutating invitation state during GET render)
+  const session = await getServerSession(authOptions)
+  const loggedInEmail = session?.user?.email?.trim().toLowerCase() ?? null
+  const alreadyAuthenticatedMatching = Boolean(
+    loggedInEmail && loggedInEmail === invitation.email.toLowerCase(),
+  )
+  const authenticatedEmailMismatch =
+    loggedInEmail && !alreadyAuthenticatedMatching ? loggedInEmail : undefined
 
   return (
     <AdminInviteClaim
@@ -78,6 +73,9 @@ export default async function AdminInvitePage({
               name: invitation.invitedBy.name,
             }
           : null,
+        token: alreadyAuthenticatedMatching ? token : undefined,
+        alreadyAuthenticatedMatching,
+        authenticatedEmailMismatch,
       }}
     />
   )

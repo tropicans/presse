@@ -1,16 +1,22 @@
 import { randomUUID } from 'crypto'
 import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
+import { isAllowedOrigin } from '@/lib/csrf'
 import { prisma } from '@/lib/prisma'
 import { recordFileUpload } from '@/lib/file-storage'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
 import { stripImageMetadata } from '@/lib/image-exif'
 import { rateLimit } from '@/lib/rate-limit'
+import { PayloadTooLargeError, readLimitedFormData } from '@/lib/stream-limit'
 
 const MAX_REQUEST_BYTES = 55 * 1024 * 1024
 const ADMIN_UPLOAD_RATE_LIMIT = { limit: 60, windowMs: 600_000 } // 60 uploads per 10 minutes per admin
 
 export async function POST(request: Request): Promise<Response> {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Origin tidak diizinkan' }, { status: 403 })
+  }
+
   const contentLengthHeader = request.headers.get('content-length')
   if (contentLengthHeader !== null) {
     const trimmed = contentLengthHeader.trim()
@@ -46,8 +52,11 @@ export async function POST(request: Request): Promise<Response> {
 
   let formData: FormData
   try {
-    formData = await request.formData()
+    formData = await readLimitedFormData(request, MAX_REQUEST_BYTES)
   } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+    }
     console.warn('[admin-file-upload] Gagal membaca multipart form data:', err)
     return NextResponse.json({ error: 'Format berkas atau form tidak valid' }, { status: 400 })
   }
