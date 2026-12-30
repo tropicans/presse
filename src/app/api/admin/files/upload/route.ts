@@ -5,16 +5,43 @@ import { prisma } from '@/lib/prisma'
 import { recordFileUpload } from '@/lib/file-storage'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
 import { stripImageMetadata } from '@/lib/image-exif'
+import { rateLimit } from '@/lib/rate-limit'
+
+const MAX_REQUEST_BYTES = 55 * 1024 * 1024
+const ADMIN_UPLOAD_RATE_LIMIT = { limit: 60, windowMs: 600_000 } // 60 uploads per 10 minutes per admin
 
 export async function POST(request: Request): Promise<Response> {
-  const contentLength = request.headers.get('content-length')
-  if (contentLength && Number(contentLength) > 55 * 1024 * 1024) {
-    return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+  const contentLengthHeader = request.headers.get('content-length')
+  if (contentLengthHeader !== null) {
+    const trimmed = contentLengthHeader.trim()
+    const parsed = Number(trimmed)
+    if (!trimmed || !/^\d+$/.test(trimmed) || !Number.isFinite(parsed) || parsed < 0) {
+      return NextResponse.json({ error: 'Header Content-Length tidak valid' }, { status: 400 })
+    }
+    if (parsed > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+    }
   }
 
   const session = await getAdminSession()
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const adminKey = session.user?.email?.trim().toLowerCase() || 'unknown'
+  const rl = rateLimit(`admin-upload:${adminKey}`, ADMIN_UPLOAD_RATE_LIMIT)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Terlalu banyak permintaan unggah berkas. Silakan coba lagi nanti.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+          'X-RateLimit-Limit': String(ADMIN_UPLOAD_RATE_LIMIT.limit),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
   }
 
   let formData: FormData
@@ -50,6 +77,16 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: 'Submission tidak ditemukan' }, { status: 404 })
   }
 
+  const maxBytes = MAX_GLOBAL_FILE_SIZE_MB * 1024 * 1024
+  if (fileEntry.size > maxBytes) {
+    return NextResponse.json(
+      {
+        error: `Ukuran file (${(fileEntry.size / (1024 * 1024)).toFixed(1)} MB) melebihi batas maksimum ${MAX_GLOBAL_FILE_SIZE_MB} MB.`,
+      },
+      { status: 413 },
+    )
+  }
+
   const arrayBuffer = await fileEntry.arrayBuffer()
   const buffer = Buffer.from(arrayBuffer)
   const originalFilename = fileEntry instanceof File ? fileEntry.name : 'upload.bin'
@@ -69,8 +106,14 @@ export async function POST(request: Request): Promise<Response> {
   const sanitizedFilename = validation.sanitizedFilename ?? originalFilename
   const mime = validation.detectedMime ?? 'application/octet-stream'
 
-  // FILE-27: Strip EXIF/GPS/comments metadata before storage
-  const cleanBuffer = stripImageMetadata(buffer, mime)
+  // FILE-27: Strip EXIF/GPS/comments metadata before storage (fail closed on malformed images)
+  let cleanBuffer: Buffer
+  try {
+    cleanBuffer = stripImageMetadata(buffer, mime)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Berkas gambar tidak valid atau rusak.'
+    return NextResponse.json({ error: message }, { status: 400 })
+  }
 
   // Spool in local Postgres and queue for sync
   await recordFileUpload({
@@ -104,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
         originalFilename,
         sanitizedFilename,
         mime,
-        size: buffer.byteLength,
+        size: cleanBuffer.byteLength,
         status: 'QUEUED',
         origin: 'admin',
         createdAt: new Date().toISOString(),

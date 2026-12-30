@@ -1,14 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { acceptAdminInvitation } from '@/lib/admin-invitations'
+import { getClientIp, rateLimit } from '@/lib/rate-limit'
+
+const ACCEPT_RATE_LIMIT = { limit: 10, windowMs: 60_000 } // 10 requests per minute per IP
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers)
+  const rl = rateLimit(`invite-accept:${ip}`, ACCEPT_RATE_LIMIT)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Terlalu banyak permintaan penerimaan undangan. Silakan coba lagi nanti.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+          'X-RateLimit-Limit': String(ACCEPT_RATE_LIMIT.limit),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
+  }
+
   const session = await getAdminSession()
 
   if (!session?.user?.email) {
     return NextResponse.json(
       { error: 'Silakan masuk dengan akun Google terlebih dahulu' },
-      { status: 401 }
+      { status: 401 },
     )
   }
 
@@ -18,14 +37,21 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json(
       { error: 'Format data JSON tidak valid' },
-      { status: 400 }
+      { status: 400 },
+    )
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json(
+      { error: 'Format data JSON tidak valid' },
+      { status: 400 },
     )
   }
 
   if (!body.token || typeof body.token !== 'string') {
     return NextResponse.json(
       { error: 'Token undangan wajib disertakan' },
-      { status: 400 }
+      { status: 400 },
     )
   }
 

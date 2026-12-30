@@ -57,24 +57,41 @@ interface RequestLike {
 }
 
 export function getAppBaseUrl(req?: RequestLike): string {
+  const isProduction = process.env.NODE_ENV === 'production'
+
   // 1. Prioritize canonical NEXTAUTH_URL if configured and not 0.0.0.0
   const nextAuthUrl = process.env.NEXTAUTH_URL?.trim()
   if (nextAuthUrl && !nextAuthUrl.includes('0.0.0.0')) {
-    return nextAuthUrl.replace(/\/$/, '')
-  }
-
-  // 2. Check forwarded headers if available from proxy
-  if (req?.headers) {
-    const proto = req.headers.get('x-forwarded-proto') || 'http'
-    const host = req.headers.get('x-forwarded-host') || req.headers.get('host')
-    if (host && !host.includes('0.0.0.0')) {
-      return `${proto}://${host}`.replace(/\/$/, '')
+    const parsed = new URL(nextAuthUrl)
+    const validProtocol = isProduction
+      ? parsed.protocol === 'https:'
+      : parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    if (!validProtocol) {
+      throw new Error(
+        isProduction
+          ? 'NEXTAUTH_URL wajib menggunakan HTTPS untuk production'
+          : 'NEXTAUTH_URL harus menggunakan protokol http atau https',
+      )
     }
+    return parsed.origin.replace(/\/$/, '')
   }
 
-  // 3. Fallback to request origin if not 0.0.0.0
-  if (req?.nextUrl?.origin && !req.nextUrl.origin.includes('0.0.0.0')) {
-    return req.nextUrl.origin.replace(/\/$/, '')
+  // 2. Fail closed in production instead of trusting request headers
+  if (isProduction) {
+    throw new Error('NEXTAUTH_URL wajib dikonfigurasi untuk production')
+  }
+
+  // 3. Outside production, fallback only to validated request origin (never forwarded host headers)
+  const origin = req?.nextUrl?.origin
+  if (origin && !origin.includes('0.0.0.0')) {
+    try {
+      const parsed = new URL(origin)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin.replace(/\/$/, '')
+      }
+    } catch {
+      // Ignore invalid origin and fall back to localhost
+    }
   }
 
   // 4. Safe default

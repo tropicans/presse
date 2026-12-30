@@ -74,10 +74,12 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/start.sh ./start.sh
 
-# Set ownership
+# Keep /app owned by root:root (read-only for runtime user); only .next/cache is writable.
+# Prisma CLI writes temp files to /tmp (if Prisma cache ever needs a writable home, use /home/nextjs).
 RUN sed -i 's/\r$//' /app/start.sh && \
-    chmod +x /app/start.sh && \
-    chown -R nextjs:nodejs /app
+    chmod 755 /app/start.sh && \
+    mkdir -p /app/.next/cache && \
+    chown -R nextjs:nodejs /app/.next/cache
 
 USER nextjs
 

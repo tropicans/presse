@@ -9,6 +9,11 @@ let liveDelegate: {
 const executeRawMock = vi.fn()
 const queryRawMock = vi.fn()
 const transactionMock = vi.fn()
+const deleteObjectMock = vi.fn()
+
+vi.mock('@/lib/storage', () => ({
+  deleteObject: (...args: unknown[]) => deleteObjectMock(...args),
+}))
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
@@ -457,8 +462,24 @@ describe('file-storage', () => {
       const sql = strings.join('?')
       expect(sql).toContain('FOR UPDATE SKIP LOCKED')
       expect(sql).toContain("status = 'PENDING'")
+      expect(sql).toContain("status = 'CLAIMED'")
+      expect(sql).toContain("INTERVAL '10 minutes'")
+      expect(sql).toContain("sf.status = 'QUEUED'")
+      expect(sql).toContain('sf.submission_id IS NOT NULL')
       expect(sql).toContain("NOW() AT TIME ZONE 'UTC'")
       expect(sql).toContain('LIMIT')
+    })
+
+    it('defaults batchSize to 10 when given NaN or Infinity', async () => {
+      const txQueryRaw = vi.fn().mockResolvedValue([])
+      const txExecuteRaw = vi.fn()
+      transactionMock.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({ $queryRaw: txQueryRaw, $executeRaw: txExecuteRaw }),
+      )
+
+      await claimUploadJobs(Number.NaN)
+      const [, ...nanValues] = txQueryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]]
+      expect(nanValues).toContain(10)
     })
 
     it('transitions claimed jobs to CLAIMED status and increments attempts', async () => {
@@ -555,6 +576,7 @@ describe('file-storage', () => {
       const fileSql = fileStrings.join('?')
       expect(fileSql).toContain('UPDATE "submission_files"')
       expect(fileSql).toContain("status = 'SYNCED'")
+      expect(fileSql).toContain("AND status = 'QUEUED'")
       expect(fileSql).toContain('bucket')
       expect(fileSql).toContain('object_key')
       expect(fileValues).toContain('file_1')
@@ -665,8 +687,9 @@ describe('file-storage', () => {
 
       const [strings, ...values] = txQueryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]]
       const sql = strings.join('?')
+      expect(sql).toContain('SELECT id, object_key')
       expect(sql).toContain('submission_id IS NULL')
-      expect(sql).toContain("status = 'PENDING_UPLOAD'")
+      expect(sql).toContain("status IN ('PENDING_UPLOAD', 'SYNCED')")
       expect(sql).toContain("NOW() AT TIME ZONE 'UTC'")
       expect(sql).toContain('interval')
       expect(values).toContain(48)
@@ -695,6 +718,25 @@ describe('file-storage', () => {
       const jobSql = jobStrings.join('?')
       expect(jobSql).toContain('UPDATE "file_upload_jobs"')
       expect(jobSql).toContain('payload = NULL')
+    })
+
+    it('best-effort deletes object_key from storage for orphaned rows', async () => {
+      const txQueryRaw = vi.fn().mockResolvedValue([
+        { id: 'file_synced_orphan', object_key: 'files/file_synced_orphan' },
+        { id: 'file_local_orphan', object_key: null },
+        { id: 'file_err_orphan', object_key: 'files/file_err_orphan' },
+      ])
+      const txExecuteRaw = vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(3)
+      transactionMock.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({ $queryRaw: txQueryRaw, $executeRaw: txExecuteRaw }),
+      )
+      deleteObjectMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('S3 down'))
+
+      const result = await cleanupOrphanedFiles(24)
+      expect(result).toEqual({ orphanedCount: 3, purgedPayloadCount: 3 })
+      expect(deleteObjectMock).toHaveBeenCalledTimes(2)
+      expect(deleteObjectMock).toHaveBeenCalledWith('files/file_synced_orphan')
+      expect(deleteObjectMock).toHaveBeenCalledWith('files/file_err_orphan')
     })
 
     it('uses default maxAgeHours of 24 when called with no arguments', async () => {

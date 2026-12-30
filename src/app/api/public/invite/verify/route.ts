@@ -1,7 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminInvitationByToken } from '@/lib/admin-invitations'
+import { getClientIp, rateLimit } from '@/lib/rate-limit'
+
+const VERIFY_RATE_LIMIT = { limit: 30, windowMs: 60_000 } // 30 requests per minute per IP
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req.headers)
+  const rl = rateLimit(`invite-verify:${ip}`, VERIFY_RATE_LIMIT)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Terlalu banyak permintaan verifikasi undangan. Silakan coba lagi nanti.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+          'X-RateLimit-Limit': String(VERIFY_RATE_LIMIT.limit),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
+  }
+
   const token = req.nextUrl.searchParams.get('token')
 
   if (!token) {

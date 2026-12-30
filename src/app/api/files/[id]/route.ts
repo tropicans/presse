@@ -1,14 +1,28 @@
 import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { getFileForServing } from '@/lib/file-storage'
-import { getObjectBytes } from '@/lib/storage'
+import { buildObjectKey, getObjectBytes } from '@/lib/storage'
 
 const VALID_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/
+
+function encodeRfc5987ValueChars(value: string): string {
+  return encodeURIComponent(value)
+    .replace(/'/g, '%27')
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29')
+    .replace(/\*/g, '%2A')
+}
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ): Promise<Response> {
+  // Admin authentication guard before format probing
+  const session = await getAdminSession()
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   const { id } = await context.params
 
   // Traversal & format guard
@@ -16,15 +30,9 @@ export async function GET(
     return NextResponse.json({ error: 'ID berkas tidak valid' }, { status: 400 })
   }
 
-  // Admin authentication guard
-  const session = await getAdminSession()
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
   // File lookup
   const file = await getFileForServing(id)
-  if (!file) {
+  if (!file || file.status === 'ORPHANED') {
     return NextResponse.json({ error: 'Berkas tidak ditemukan' }, { status: 404 })
   }
 
@@ -34,6 +42,17 @@ export async function GET(
   if (file.payload) {
     fileBytes = file.payload
   } else if (file.status === 'SYNCED' && file.objectKey) {
+    let expectedObjectKey: string
+    try {
+      expectedObjectKey = buildObjectKey(file.fileId)
+    } catch {
+      return NextResponse.json({ error: 'ID berkas tidak valid' }, { status: 400 })
+    }
+
+    if (file.objectKey !== expectedObjectKey) {
+      return NextResponse.json({ error: 'Berkas tidak ditemukan' }, { status: 404 })
+    }
+
     try {
       fileBytes = await getObjectBytes(file.objectKey)
     } catch (err) {
@@ -51,15 +70,17 @@ export async function GET(
   }
 
   // Strict Content-Disposition with RFC 5987 UTF-8 support and sanitized ASCII fallback
-  const rawFilename = file.sanitizedFilename || file.originalFilename || 'download'
-  const asciiFallback = rawFilename.replace(/[\r\n"\\/]/g, '_').replace(/[^\x20-\x7E]/g, '_')
-  const encodedFilename = encodeURIComponent(rawFilename)
+  const safeFilename = file.sanitizedFilename?.trim() || 'download'
+  const asciiFallback = safeFilename.replace(/[\r\n"\\/]/g, '_').replace(/[^\x20-\x7E]/g, '_')
+  const encodedFilename = encodeRfc5987ValueChars(safeFilename)
   const contentDisposition = `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`
 
   const headers = new Headers()
   headers.set('Content-Type', file.mime || 'application/octet-stream')
   headers.set('Content-Disposition', contentDisposition)
   headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin')
   headers.set('Content-Length', String(fileBytes.byteLength))
   headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate')
 

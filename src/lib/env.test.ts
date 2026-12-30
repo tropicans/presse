@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getAppBaseUrl, getStorageConfig, readRequiredEnv, readRequiredEnvList } from './env'
 
 describe('env validation', () => {
@@ -58,6 +58,68 @@ describe('env validation', () => {
         expect(url).toBe('http://localhost:3456')
       } finally {
         process.env.NEXTAUTH_URL = original
+      }
+    })
+
+    it('ignores untrusted x-forwarded-host and host headers outside production', () => {
+      const original = process.env.NEXTAUTH_URL
+      delete process.env.NEXTAUTH_URL
+      try {
+        const headers = new Headers({
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': 'evil.example.com',
+          host: 'evil.example.com',
+        })
+        const url = getAppBaseUrl({ headers })
+        expect(url).toBe('http://localhost:3456')
+      } finally {
+        if (original === undefined) delete process.env.NEXTAUTH_URL
+        else process.env.NEXTAUTH_URL = original
+      }
+    })
+
+    it('throws in production when NEXTAUTH_URL is absent even if headers or origin are present', () => {
+      const original = process.env.NEXTAUTH_URL
+      delete process.env.NEXTAUTH_URL
+      vi.stubEnv('NODE_ENV', 'production')
+      try {
+        const headers = new Headers({
+          'x-forwarded-proto': 'https',
+          'x-forwarded-host': 'evil.example.com',
+        })
+        expect(() =>
+          getAppBaseUrl({ headers, nextUrl: { origin: 'https://evil.example.com' } }),
+        ).toThrow('NEXTAUTH_URL wajib dikonfigurasi untuk production')
+      } finally {
+        vi.unstubAllEnvs()
+        if (original === undefined) delete process.env.NEXTAUTH_URL
+        else process.env.NEXTAUTH_URL = original
+      }
+    })
+
+    it('throws in production when NEXTAUTH_URL is not HTTPS', () => {
+      const original = process.env.NEXTAUTH_URL
+      process.env.NEXTAUTH_URL = 'http://form.ppkasn.id'
+      vi.stubEnv('NODE_ENV', 'production')
+      try {
+        expect(() => getAppBaseUrl()).toThrow('NEXTAUTH_URL wajib menggunakan HTTPS untuk production')
+      } finally {
+        vi.unstubAllEnvs()
+        if (original === undefined) delete process.env.NEXTAUTH_URL
+        else process.env.NEXTAUTH_URL = original
+      }
+    })
+
+    it('returns normalized HTTPS origin in production when NEXTAUTH_URL is valid', () => {
+      const original = process.env.NEXTAUTH_URL
+      process.env.NEXTAUTH_URL = 'https://form.ppkasn.id/app/'
+      vi.stubEnv('NODE_ENV', 'production')
+      try {
+        expect(getAppBaseUrl()).toBe('https://form.ppkasn.id')
+      } finally {
+        vi.unstubAllEnvs()
+        if (original === undefined) delete process.env.NEXTAUTH_URL
+        else process.env.NEXTAUTH_URL = original
       }
     })
   })

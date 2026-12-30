@@ -30,8 +30,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     const { slug } = await context.params
-    const body = await request.json()
-    const result = await createPublicFormSubmission(slug, body)
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'Format permintaan tidak valid' }, { status: 400 })
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Format permintaan tidak valid' }, { status: 400 })
+    }
+    const result = await createPublicFormSubmission(slug, body as Record<string, unknown>)
 
     return NextResponse.json(result, { status: 201 })
   } catch (error) {

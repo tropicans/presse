@@ -370,9 +370,14 @@ interface PublicFormCacheEntry {
 }
 
 const PUBLIC_FORM_CACHE_TTL_MS = 30_000
+const PUBLIC_FORM_NEGATIVE_CACHE_TTL_MS = 10_000
+const MAX_PUBLIC_FORM_CACHE = 500
 const publicFormCache = new Map<string, PublicFormCacheEntry>()
 const publicFormInflight = new Map<string, Promise<PublicFormRowsResult | null>>()
-const submissionJobDelaySeconds = Number(process.env.SUBMISSION_JOB_DELAY_SECONDS ?? '5')
+const parsedSubmissionJobDelay = Number(process.env.SUBMISSION_JOB_DELAY_SECONDS ?? '5')
+const submissionJobDelaySeconds = Number.isFinite(parsedSubmissionJobDelay)
+  ? Math.max(0, parsedSubmissionJobDelay)
+  : 5
 
 let attendanceTemplateReady = false
 let attendanceTemplatePromise: Promise<void> | null = null
@@ -1754,9 +1759,28 @@ function getCachedPublicFormRows(slug: string) {
 }
 
 function setCachedPublicFormRows(slug: string, value: PublicFormRowsResult | null) {
+  const now = Date.now()
+  if (publicFormCache.has(slug)) {
+    publicFormCache.delete(slug)
+  } else if (publicFormCache.size >= MAX_PUBLIC_FORM_CACHE) {
+    for (const [key, entry] of publicFormCache) {
+      if (entry.expiresAt <= now) {
+        publicFormCache.delete(key)
+      }
+    }
+    while (publicFormCache.size >= MAX_PUBLIC_FORM_CACHE) {
+      const oldestKey = publicFormCache.keys().next().value
+      if (oldestKey === undefined) {
+        break
+      }
+      publicFormCache.delete(oldestKey)
+    }
+  }
+
+  const ttl = value === null ? PUBLIC_FORM_NEGATIVE_CACHE_TTL_MS : PUBLIC_FORM_CACHE_TTL_MS
   publicFormCache.set(slug, {
     value,
-    expiresAt: Date.now() + PUBLIC_FORM_CACHE_TTL_MS,
+    expiresAt: now + ttl,
   })
 }
 
@@ -2079,12 +2103,12 @@ export function validateFormSubmission(form: PublicFormDefinition, payload: Reco
     }
 
     if (field.type === 'signature') {
+      if (value.startsWith('data:image/png;base64,') && value.length > MAX_SIGNATURE_LENGTH) {
+        throw new FormSubmissionError('Ukuran tanda tangan terlalu besar', 400)
+      }
       const sigError = validateSignatureValue(value)
       if (sigError) {
         throw new FormSubmissionError(sigError, 400)
-      }
-      if (value.startsWith('data:image/png;base64,') && value.length > MAX_SIGNATURE_LENGTH) {
-        throw new FormSubmissionError('Ukuran tanda tangan terlalu besar', 400)
       }
       values[field.name] = value.trim()
       continue
@@ -2601,7 +2625,9 @@ export async function createPublicFormSubmission(
 }
 
 export async function processQueuedSubmissionJobs(batchSize = 25) {
-  const safeBatchSize = Math.max(1, Math.min(100, Math.trunc(batchSize)))
+  const safeBatchSize = Number.isFinite(batchSize)
+    ? Math.max(1, Math.min(100, Math.trunc(batchSize)))
+    : 25
   const jobs = await prisma.$queryRaw<SubmissionJobRow[]>`
     WITH next_jobs AS (
       SELECT id
@@ -3672,7 +3698,8 @@ function getDataImageBase64(value: string) {
 export function escapeExcelFormula(value: string): string {
   if (!value) return ''
   const trimmed = value.trim()
-  if (trimmed.startsWith('=') || trimmed.startsWith('+') || trimmed.startsWith('-') || trimmed.startsWith('@')) {
+  const formulaTrigger = /^[=+\-@\t\r\n]/
+  if (formulaTrigger.test(value) || formulaTrigger.test(trimmed)) {
     return `'${value}`
   }
   return value
@@ -3706,7 +3733,11 @@ export async function exportAdminFormSubmissionsWorkbook(
     ...(hasParticipantType ? ['Tipe Peserta'] : []),
     ...(hasQuiz ? ['Skor Quiz', 'Jawaban Benar', 'Total Soal', 'Status Quiz'] : []),
   ]
-  const headersWithMeta = ['Waktu Submit', ...metaHeaders, ...exportableColumns.map((column) => column.label)]
+  const headersWithMeta = [
+    'Waktu Submit',
+    ...metaHeaders,
+    ...exportableColumns.map((column) => escapeExcelFormula(column.label)),
+  ]
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Form'
   workbook.created = new Date()

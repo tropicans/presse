@@ -404,7 +404,8 @@ function normalizePayload(raw: Uint8Array | Buffer | null): Buffer | null {
 
 // T-48-05: SELECT ... FOR UPDATE SKIP LOCKED ensures race-free concurrent claiming
 export async function claimUploadJobs(batchSize: number = 10): Promise<ClaimedJobRow[]> {
-  const clampedBatchSize = Math.max(1, Math.min(batchSize, MAX_CLAIM_BATCH))
+  const safeBatchSize = Number.isFinite(batchSize) ? Math.trunc(batchSize) : 10
+  const clampedBatchSize = Math.max(1, Math.min(safeBatchSize, MAX_CLAIM_BATCH))
 
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<RawClaimedJobRow[]>`
@@ -421,8 +422,12 @@ export async function claimUploadJobs(batchSize: number = 10): Promise<ClaimedJo
         sf.size
       FROM "file_upload_jobs" j
       JOIN "submission_files" sf ON sf.id = j.file_id
-      WHERE j.status = 'PENDING'
-        AND j.next_attempt_at <= NOW() AT TIME ZONE 'UTC'
+      WHERE (
+          (j.status = 'PENDING' AND j.next_attempt_at <= NOW() AT TIME ZONE 'UTC')
+          OR (j.status = 'CLAIMED' AND j.updated_at < (NOW() AT TIME ZONE 'UTC') - INTERVAL '10 minutes')
+        )
+        AND sf.status = 'QUEUED'
+        AND sf.submission_id IS NOT NULL
       FOR UPDATE SKIP LOCKED
       LIMIT ${clampedBatchSize}
     `
@@ -483,6 +488,7 @@ export async function markFileJobSynced(params: {
         object_key = ${objectKey},
         updated_at = NOW() AT TIME ZONE 'UTC'
       WHERE id = ${fileId}
+        AND status = 'QUEUED'
     `
   })
 }
@@ -534,19 +540,24 @@ export async function markFileJobFailed(params: {
 export async function cleanupOrphanedFiles(
   maxAgeHours: number = 24,
 ): Promise<{ orphanedCount: number; purgedPayloadCount: number }> {
-  return prisma.$transaction(async (tx) => {
-    const orphanRows = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "submission_files"
+  const safeMaxAgeHours = Number.isFinite(maxAgeHours) && maxAgeHours > 0 ? maxAgeHours : 24
+
+  const result = await prisma.$transaction(async (tx) => {
+    const orphanRows = await tx.$queryRaw<{ id: string; object_key: string | null }[]>`
+      SELECT id, object_key FROM "submission_files"
       WHERE submission_id IS NULL
-        AND status = 'PENDING_UPLOAD'
-        AND created_at < NOW() AT TIME ZONE 'UTC' - (${maxAgeHours} || ' hours')::interval
+        AND status IN ('PENDING_UPLOAD', 'SYNCED')
+        AND created_at < NOW() AT TIME ZONE 'UTC' - (${safeMaxAgeHours} || ' hours')::interval
     `
 
     if (orphanRows.length === 0) {
-      return { orphanedCount: 0, purgedPayloadCount: 0 }
+      return { orphanedCount: 0, purgedPayloadCount: 0, objectKeys: [] as string[] }
     }
 
     const orphanIds = orphanRows.map((r) => r.id)
+    const objectKeys = orphanRows
+      .map((r) => r.object_key)
+      .filter((key): key is string => Boolean(key))
 
     const orphanedCount = await tx.$executeRaw`
       UPDATE "submission_files"
@@ -567,8 +578,29 @@ export async function cleanupOrphanedFiles(
     return {
       orphanedCount: Number(orphanedCount),
       purgedPayloadCount: Number(purgedPayloadCount),
+      objectKeys,
     }
   })
+
+  if (result.objectKeys.length > 0) {
+    try {
+      const { deleteObject } = await import('./storage')
+      for (const objectKey of result.objectKeys) {
+        try {
+          await deleteObject(objectKey)
+        } catch (err) {
+          console.warn(`[cleanupOrphanedFiles] Gagal menghapus objek MinIO ${objectKey}:`, err)
+        }
+      }
+    } catch (err) {
+      console.warn('[cleanupOrphanedFiles] Gagal memuat modul storage:', err)
+    }
+  }
+
+  return {
+    orphanedCount: result.orphanedCount,
+    purgedPayloadCount: result.purgedPayloadCount,
+  }
 }
 
 export interface FileUploadPayloadRow {

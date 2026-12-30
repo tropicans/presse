@@ -27,8 +27,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const body = await request.json()
-    const result = await createAttendanceSubmission(body)
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json(
+        { error: 'Format permintaan tidak valid' },
+        { status: 400 }
+      )
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: 'Format permintaan tidak valid' },
+        { status: 400 }
+      )
+    }
+    const result = await createAttendanceSubmission(body as Record<string, unknown>)
 
     return NextResponse.json(
       result,
@@ -75,8 +89,16 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const search = searchParams.get('search') ?? ''
-    const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'))
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') ?? '20')))
+    const rawPage = searchParams.get('page')
+    const parsedPage = rawPage === null ? 1 : Number(rawPage)
+    const page = Number.isSafeInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 1000
+      ? parsedPage
+      : 1
+    const rawLimit = searchParams.get('limit')
+    const parsedLimit = rawLimit === null ? 20 : Number(rawLimit)
+    const limit = Number.isSafeInteger(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 100
+      ? parsedLimit
+      : 20
     const skip = (page - 1) * limit
 
     const where = search
@@ -145,8 +167,16 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    const ids = idParam.split(',').map((v) => Number(v.trim())).filter((v) => !isNaN(v))
-    if (ids.length === 0) {
+    const rawIds = idParam.split(',').map((v) => v.trim()).filter(Boolean)
+    if (rawIds.length === 0 || rawIds.length > 100) {
+      return NextResponse.json(
+        { error: 'ID tidak valid' },
+        { status: 400 }
+      )
+    }
+
+    const ids = rawIds.map((v) => (/^\d+$/.test(v) ? Number(v) : Number.NaN))
+    if (ids.some((n) => !Number.isSafeInteger(n) || n <= 0)) {
       return NextResponse.json(
         { error: 'ID tidak valid' },
         { status: 400 }

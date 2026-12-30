@@ -7,12 +7,20 @@ import { recordFileUpload } from '@/lib/file-storage'
 import { stripImageMetadata } from '@/lib/image-exif'
 
 const UPLOAD_RATE_LIMIT = { limit: 30, windowMs: 600_000 } // 30 uploads per 10 minutes per IP
+const MAX_REQUEST_BYTES = 55 * 1024 * 1024
 
 export async function POST(request: NextRequest) {
   try {
-    const contentLength = request.headers.get('content-length')
-    if (contentLength && Number(contentLength) > 55 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+    const contentLengthHeader = request.headers.get('content-length')
+    if (contentLengthHeader !== null) {
+      const trimmed = contentLengthHeader.trim()
+      const parsed = Number(trimmed)
+      if (!trimmed || !/^\d+$/.test(trimmed) || !Number.isFinite(parsed) || parsed < 0) {
+        return NextResponse.json({ error: 'Header Content-Length tidak valid.' }, { status: 400 })
+      }
+      if (parsed > MAX_REQUEST_BYTES) {
+        return NextResponse.json({ error: 'Ukuran payload melebihi batas 50 MB' }, { status: 413 })
+      }
     }
 
     const ip = getClientIp(request.headers)
@@ -73,6 +81,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Field bukan bertipe file upload.' }, { status: 400 })
     }
 
+    const allowedPreset =
+      (field as unknown as { allowedPreset?: string }).allowedPreset ?? 'images_and_pdf'
+    const configuredMaxSizeMB =
+      (field as unknown as { maxSizeMB?: number }).maxSizeMB ?? MAX_GLOBAL_FILE_SIZE_MB
+    const maxSizeMB = Math.min(configuredMaxSizeMB, MAX_GLOBAL_FILE_SIZE_MB)
+    const maxBytes = maxSizeMB * 1024 * 1024
+
+    if (fileEntry.size > maxBytes) {
+      return NextResponse.json(
+        {
+          error: `Ukuran file (${(fileEntry.size / (1024 * 1024)).toFixed(1)} MB) melebihi batas maksimum ${maxSizeMB} MB.`,
+        },
+        { status: 413 },
+      )
+    }
+
     const arrayBuffer = await fileEntry.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
     const originalFilename = fileEntry instanceof File ? fileEntry.name : 'upload.bin'
@@ -80,8 +104,8 @@ export async function POST(request: NextRequest) {
     const validation = await validateUploadFile({
       buffer,
       originalFilename,
-      allowedPreset: (field as unknown as { allowedPreset?: string }).allowedPreset ?? 'images_and_pdf',
-      maxSizeMB: (field as unknown as { maxSizeMB?: number }).maxSizeMB ?? MAX_GLOBAL_FILE_SIZE_MB,
+      allowedPreset,
+      maxSizeMB,
     })
 
     if (!validation.valid) {
@@ -92,8 +116,14 @@ export async function POST(request: NextRequest) {
     const sanitizedFilename = validation.sanitizedFilename ?? originalFilename
     const mime = validation.detectedMime ?? 'application/octet-stream'
 
-    // FILE-27: Strip EXIF/GPS/comments metadata before storage
-    const cleanBuffer = stripImageMetadata(buffer, mime)
+    // FILE-27: Strip EXIF/GPS/comments metadata before storage (fail closed on malformed images)
+    let cleanBuffer: Buffer
+    try {
+      cleanBuffer = stripImageMetadata(buffer, mime)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Berkas gambar tidak valid atau rusak.'
+      return NextResponse.json({ error: message }, { status: 400 })
+    }
 
     // Spool file to Postgres. Even if MinIO is degraded/down, this succeeds.
     await recordFileUpload({

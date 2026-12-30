@@ -9,11 +9,13 @@ interface RateLimitEntry {
   resetAt: number
 }
 
+export const MAX_STORE_SIZE = 10_000
+
 const store = new Map<string, RateLimitEntry>()
 const allowProductionSingleInstanceRateLimit = process.env.RATE_LIMIT_SINGLE_INSTANCE_OK === 'true'
 
 // Cleanup expired entries every 60 seconds
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
   const now = Date.now()
   for (const [key, entry] of store) {
     if (now > entry.resetAt) {
@@ -21,6 +23,7 @@ setInterval(() => {
     }
   }
 }, 60_000)
+cleanupTimer.unref?.()
 
 interface RateLimitConfig {
   /** Max requests per window */
@@ -46,6 +49,21 @@ export function rateLimit(
 
   // No entry or expired window — start fresh
   if (!entry || now > entry.resetAt) {
+    if (entry) {
+      store.delete(key)
+    } else if (store.size >= MAX_STORE_SIZE) {
+      for (const [existingKey, existingEntry] of store) {
+        if (now > existingEntry.resetAt) {
+          store.delete(existingKey)
+        }
+      }
+      while (store.size >= MAX_STORE_SIZE) {
+        const oldestKey = store.keys().next().value
+        if (oldestKey === undefined) break
+        store.delete(oldestKey)
+      }
+    }
+
     store.set(key, {
       count: 1,
       resetAt: now + config.windowMs,
@@ -86,11 +104,24 @@ function assertRateLimitStoreAllowed() {
  * Works behind proxies (X-Forwarded-For) and direct connections.
  */
 export function getClientIp(headers: Headers): string {
-  return (
-    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headers.get('x-real-ip') ||
-    'unknown'
-  )
+  const realIp = headers.get('x-real-ip')?.trim()
+  if (realIp) {
+    return realIp
+  }
+
+  const forwardedFor = headers.get('x-forwarded-for')
+  if (forwardedFor) {
+    const rightmost = forwardedFor
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .at(-1)
+    if (rightmost) {
+      return rightmost
+    }
+  }
+
+  return 'unknown'
 }
 
 export function clearRateLimitStoreForTest() {

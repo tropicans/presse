@@ -29,6 +29,13 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json(
+      { error: 'Format data JSON tidak valid' },
+      { status: 400 },
+    )
+  }
+
   if (!body.type || !body.id || typeof body.id !== 'string') {
     return NextResponse.json(
       { error: 'Parameter type dan id wajib diisi' },
@@ -61,7 +68,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Tipe pencabutan tidak valid' }, { status: 400 })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Terjadi kesalahan sistem'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[admin/users/revoke] Unexpected error:', error)
+    return NextResponse.json(
+      { error: 'Terjadi kesalahan sistem' },
+      { status: 500 },
+    )
   }
 }

@@ -6,6 +6,9 @@ import {
   FormSubmissionError,
   normalizeAdminSubmissionFilters,
 } from '@/lib/forms'
+import { rateLimit } from '@/lib/rate-limit'
+
+const EXPORT_RATE_LIMIT = { limit: 15, windowMs: 10 * 60_000 }
 
 interface RouteContext {
   params: Promise<{
@@ -18,6 +21,20 @@ export async function GET(request: Request, context: RouteContext) {
 
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const adminKey = session.user?.email?.toLowerCase() ?? 'unknown'
+  const rl = rateLimit(`admin-form-export:${adminKey}`, EXPORT_RATE_LIMIT)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Terlalu banyak permintaan ekspor. Silakan coba lagi nanti.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+        },
+      }
+    )
   }
 
   try {
@@ -59,6 +76,8 @@ export async function GET(request: Request, context: RouteContext) {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${result.filename}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {

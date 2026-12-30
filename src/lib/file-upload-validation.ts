@@ -2,11 +2,19 @@ import { createHash } from 'node:crypto'
 import { fileTypeFromBuffer } from 'file-type'
 
 export const MAX_GLOBAL_FILE_SIZE_MB = 50
+const MAX_SANITIZED_FILENAME_LENGTH = 120
 
 export const ALLOWED_MIME_PRESETS: Record<string, string[]> = {
   images: ['image/jpeg', 'image/png', 'image/webp'],
   pdf: ['application/pdf'],
   images_and_pdf: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+}
+
+export const EXTENSION_BY_MIME: Record<string, string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
 }
 
 export function sanitizeFilename(filename: string): string {
@@ -17,12 +25,25 @@ export function sanitizeFilename(filename: string): string {
   // Remove path traversal and directory separators
   const basename = filename.split(/[/\\]/).pop() ?? 'upload'
 
-  // Replace control characters and dangerous characters
-  // Allow word characters, digits, spaces, hyphens, underscores, and dots
-  const sanitized = basename
+  // Replace control characters and dangerous characters, strip leading dots,
+  // and collapse consecutive dots.
+  let sanitized = basename
     .replace(/[^\w\s.-]/g, '_')
     .replace(/\s+/g, ' ')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^\.+/, '')
     .trim()
+
+  if (sanitized.length > MAX_SANITIZED_FILENAME_LENGTH) {
+    const dotIdx = sanitized.lastIndexOf('.')
+    if (dotIdx > 0 && sanitized.length - dotIdx <= 16) {
+      const ext = sanitized.slice(dotIdx)
+      const base = sanitized.slice(0, MAX_SANITIZED_FILENAME_LENGTH - ext.length)
+      sanitized = `${base}${ext}`
+    } else {
+      sanitized = sanitized.slice(0, MAX_SANITIZED_FILENAME_LENGTH)
+    }
+  }
 
   return sanitized.length > 0 ? sanitized : 'upload'
 }
@@ -81,6 +102,19 @@ export async function validateUploadFile(params: {
   }
 
   const sanitizedFilename = sanitizeFilename(originalFilename)
+  const dotIdx = sanitizedFilename.lastIndexOf('.')
+  if (dotIdx > 0) {
+    const ext = sanitizedFilename.slice(dotIdx).toLowerCase()
+    const allowedExtensions = EXTENSION_BY_MIME[detected.mime]
+    if (allowedExtensions && !allowedExtensions.includes(ext)) {
+      return {
+        valid: false,
+        error: 'Ekstensi berkas tidak sesuai dengan isi berkas yang terdeteksi.',
+        detectedMime: detected.mime,
+      }
+    }
+  }
+
   const checksum = computeBufferChecksum(buffer)
 
   return {

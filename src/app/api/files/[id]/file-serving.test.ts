@@ -14,6 +14,7 @@ vi.mock('@/lib/file-storage', () => ({
 
 vi.mock('@/lib/storage', () => ({
   getObjectBytes: (key: string) => getObjectBytesMock(key),
+  buildObjectKey: (fileId: string) => `files/${fileId}`,
 }))
 
 import { GET } from './route'

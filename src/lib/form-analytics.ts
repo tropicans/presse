@@ -120,25 +120,28 @@ export function computeAnalyticsKPIs(
 }
 
 export function computeDailyVolume(items: SubmissionItem[]) {
-  const countsByDay: Record<string, number> = {}
+  const countsByDay = new Map<string, number>()
 
   items.forEach((item) => {
     const dateKey = item.createdAt.slice(0, 10)
-    countsByDay[dateKey] = (countsByDay[dateKey] || 0) + 1
+    countsByDay.set(dateKey, (countsByDay.get(dateKey) ?? 0) + 1)
   })
 
-  const sortedDays = Object.keys(countsByDay).sort()
-  const maxVal = Math.max(...Object.values(countsByDay), 1)
+  const sortedDays = Array.from(countsByDay.keys()).sort()
+  const maxVal = Math.max(...countsByDay.values(), 1)
 
-  return sortedDays.map((day) => ({
-    day,
-    count: countsByDay[day],
-    heightPercent: Math.max(8, Math.round((countsByDay[day] / maxVal) * 100)),
-    formattedDay: new Date(day).toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short'
-    })
-  }))
+  return sortedDays.map((day) => {
+    const count = countsByDay.get(day) ?? 0
+    return {
+      day,
+      count,
+      heightPercent: Math.max(8, Math.round((count / maxVal) * 100)),
+      formattedDay: new Date(day).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+      }),
+    }
+  })
 }
 
 export function computeQuestionDistributions(
@@ -146,7 +149,7 @@ export function computeQuestionDistributions(
   items: SubmissionItem[]
 ) {
   return columns.map((col) => {
-    const optionCounts: Record<string, number> = {}
+    const optionCounts = new Map<string, number>()
     let totalAnswered = 0
 
     items.forEach((item) => {
@@ -163,25 +166,28 @@ export function computeQuestionDistributions(
                 label = 'Disetujui'
               }
             }
-            optionCounts[label] = (optionCounts[label] || 0) + 1
+            optionCounts.set(label, (optionCounts.get(label) ?? 0) + 1)
           }
         })
       }
     })
 
-    const totalChoices = Object.values(optionCounts).reduce((a, b) => a + b, 0)
-    const optionsSorted = Object.entries(optionCounts)
+    let totalChoices = 0
+    for (const count of optionCounts.values()) {
+      totalChoices += count
+    }
+    const optionsSorted = Array.from(optionCounts.entries())
       .map(([label, count]) => ({
         label,
         count,
-        percentage: totalChoices > 0 ? Math.round((count / totalChoices) * 100) : 0
+        percentage: totalChoices > 0 ? Math.round((count / totalChoices) * 100) : 0,
       }))
       .sort((a, b) => b.count - a.count)
 
     return {
       column: col,
       totalAnswered,
-      options: optionsSorted
+      options: optionsSorted,
     }
   })
 }

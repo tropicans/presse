@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAdminSession } from '@/lib/auth'
+import { escapeExcelFormula } from '@/lib/forms'
 import ExcelJS from 'exceljs'
 
 const ATTENDANCE_EXPORT_ROW_LIMIT = 1000
+const MAX_EXPORT_IDS = 500
 const MAX_EXPORT_SIGNATURE_LENGTH = 500000
 
 export async function GET(request: Request) {
@@ -20,11 +22,22 @@ export async function GET(request: Request) {
     const url = new URL(request.url)
     const idsParam = url.searchParams.get('ids')
     let whereClause = {}
-    if (idsParam) {
-      const ids = idsParam.split(',').map((v) => Number(v.trim())).filter((v) => !isNaN(v))
-      if (ids.length > 0) {
-        whereClause = { id: { in: ids } }
+    if (idsParam !== null) {
+      const rawIds = idsParam.split(',').map((v) => v.trim()).filter(Boolean)
+      if (rawIds.length === 0 || rawIds.length > MAX_EXPORT_IDS) {
+        return NextResponse.json(
+          { error: 'Parameter ids tidak valid' },
+          { status: 400 }
+        )
       }
+      const ids = rawIds.map((v) => (/^\d+$/.test(v) ? Number(v) : Number.NaN))
+      if (ids.some((n) => !Number.isSafeInteger(n) || n <= 0)) {
+        return NextResponse.json(
+          { error: 'Parameter ids tidak valid' },
+          { status: 400 }
+        )
+      }
+      whereClause = { id: { in: ids } }
     }
 
     const attendances = await prisma.attendance.findMany({
@@ -92,11 +105,11 @@ export async function GET(request: Request) {
       const rowNum = index + 2
       const row = sheet.addRow({
         no: index + 1,
-        nama: att.namaLengkap,
-        nipNrp: att.nipNrp,
-        jabatan: att.jabatan,
-        unitKerja: att.unitKerja,
-        sebagai: att.sebagai,
+        nama: escapeExcelFormula(att.namaLengkap),
+        nipNrp: escapeExcelFormula(att.nipNrp),
+        jabatan: escapeExcelFormula(att.jabatan),
+        unitKerja: escapeExcelFormula(att.unitKerja),
+        sebagai: escapeExcelFormula(att.sebagai),
         signature: '',
         waktu: att.createdAt.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
       })
@@ -140,6 +153,8 @@ export async function GET(request: Request) {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="daftar-hadir-${new Date().toISOString().split('T')[0]}.xlsx"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {

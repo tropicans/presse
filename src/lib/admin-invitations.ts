@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto'
+import { createHash, randomBytes } from 'crypto'
 import { prisma } from './prisma'
 import { readRequiredEnvList } from './env'
 import type { AdminRole, InvitationStatus } from '@prisma/client'
@@ -29,6 +29,10 @@ export function isSuperAdminEmail(email: string | null | undefined): boolean {
 
 export function generateInvitationToken(): string {
   return randomBytes(32).toString('hex')
+}
+
+export function hashInvitationToken(token: string): string {
+  return createHash('sha256').update(token.trim()).digest('hex')
 }
 
 export async function getEffectiveAdminUser(email: string | null | undefined): Promise<EffectiveAdmin | null> {
@@ -86,6 +90,11 @@ export async function createAdminInvitation(params: {
     throw new Error('Email tidak valid')
   }
 
+  const role: AdminRole = params.role ?? 'ADMIN'
+  if (role !== 'ADMIN' && role !== 'SUPERADMIN') {
+    throw new Error('Peran tidak valid')
+  }
+
   if (isSuperAdminEmail(normalizedEmail)) {
     throw new Error('Email ini sudah merupakan Superadmin utama')
   }
@@ -97,17 +106,6 @@ export async function createAdminInvitation(params: {
   if (existingActive && existingActive.isActive) {
     throw new Error('Pengguna dengan email ini sudah aktif sebagai admin')
   }
-
-  // Revoke any existing PENDING invitations for this email to avoid duplicate active links
-  await prisma.adminInvitation.updateMany({
-    where: {
-      email: normalizedEmail,
-      status: 'PENDING',
-    },
-    data: {
-      status: 'REVOKED',
-    },
-  })
 
   // Find inviter admin user if present
   let invitedById: string | null = null
@@ -121,31 +119,46 @@ export async function createAdminInvitation(params: {
   }
 
   const token = generateInvitationToken()
+  const tokenHash = hashInvitationToken(token)
   const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
-  const role: AdminRole = params.role ?? 'ADMIN'
 
-  const invitation = await prisma.adminInvitation.create({
-    data: {
-      email: normalizedEmail,
-      role,
-      token,
-      status: 'PENDING',
-      expiresAt,
-      invitedById,
-    },
-    select: {
-      id: true,
-      email: true,
-      role: true,
-      token: true,
-      status: true,
-      expiresAt: true,
-      createdAt: true,
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    // Revoke any existing PENDING invitations for this email to avoid duplicate active links
+    await tx.adminInvitation.updateMany({
+      where: {
+        email: normalizedEmail,
+        status: 'PENDING',
+      },
+      data: {
+        status: 'REVOKED',
+      },
+    })
+
+    return tx.adminInvitation.create({
+      data: {
+        email: normalizedEmail,
+        role,
+        token: tokenHash,
+        status: 'PENDING',
+        expiresAt,
+        invitedById,
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
+      },
+    })
   })
 
   return {
-    invitation,
+    invitation: {
+      ...created,
+      token,
+    },
   }
 }
 
@@ -154,9 +167,20 @@ export async function getAdminInvitationByToken(token: string | null | undefined
   const cleanToken = token.trim()
   if (!cleanToken) return null
 
+  const tokenHash = hashInvitationToken(cleanToken)
+
   const invitation = await prisma.adminInvitation.findUnique({
-    where: { token: cleanToken },
-    include: {
+    where: { token: tokenHash },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      status: true,
+      expiresAt: true,
+      invitedById: true,
+      acceptedAt: true,
+      createdAt: true,
+      updatedAt: true,
       invitedBy: {
         select: {
           email: true,
@@ -168,12 +192,8 @@ export async function getAdminInvitationByToken(token: string | null | undefined
 
   if (!invitation) return null
 
-  // If pending but past expiration, mark as EXPIRED
+  // Do not mutate DB on read; derive EXPIRED in memory
   if (invitation.status === 'PENDING' && new Date(invitation.expiresAt) < new Date()) {
-    await prisma.adminInvitation.update({
-      where: { id: invitation.id },
-      data: { status: 'EXPIRED' },
-    })
     return {
       ...invitation,
       status: 'EXPIRED' as const,
@@ -183,16 +203,16 @@ export async function getAdminInvitationByToken(token: string | null | undefined
   return invitation
 }
 
-export async function acceptAdminInvitation(
-  token: string,
-  user: { email: string; name?: string | null }
+async function claimInvitationInTransaction(
+  invitation: {
+    id: string
+    email: string
+    role: AdminRole
+    status: InvitationStatus
+    expiresAt: Date
+  },
+  user: { email: string; name?: string | null },
 ): Promise<{ success: boolean; error?: string; role?: AdminRole }> {
-  const invitation = await getAdminInvitationByToken(token)
-
-  if (!invitation) {
-    return { success: false, error: 'Undangan tidak ditemukan atau token tidak valid' }
-  }
-
   if (invitation.status !== 'PENDING') {
     if (invitation.status === 'ACCEPTED') {
       return { success: false, error: 'Undangan ini sudah pernah digunakan' }
@@ -201,6 +221,10 @@ export async function acceptAdminInvitation(
       return { success: false, error: 'Undangan ini telah kadaluwarsa (masa berlaku 48 jam telah habis)' }
     }
     return { success: false, error: 'Undangan ini sudah dicabut atau tidak berlaku lagi' }
+  }
+
+  if (new Date(invitation.expiresAt) < new Date()) {
+    return { success: false, error: 'Undangan ini telah kadaluwarsa (masa berlaku 48 jam telah habis)' }
   }
 
   const normalizedUserEmail = user.email.trim().toLowerCase()
@@ -212,14 +236,22 @@ export async function acceptAdminInvitation(
   }
 
   // Atomically claim invitation and upsert admin_user
-  await prisma.$transaction(async (tx) => {
-    await tx.adminInvitation.update({
-      where: { id: invitation.id },
+  const claimed = await prisma.$transaction(async (tx) => {
+    const updated = await tx.adminInvitation.updateMany({
+      where: {
+        id: invitation.id,
+        status: 'PENDING',
+        expiresAt: { gt: new Date() },
+      },
       data: {
         status: 'ACCEPTED',
         acceptedAt: new Date(),
       },
     })
+
+    if (updated.count !== 1) {
+      return false
+    }
 
     await tx.adminUser.upsert({
       where: { email: normalizedUserEmail },
@@ -235,9 +267,55 @@ export async function acceptAdminInvitation(
         isActive: true,
       },
     })
+
+    return true
   })
 
+  if (!claimed) {
+    return { success: false, error: 'Undangan sudah digunakan, dicabut, atau telah kadaluwarsa' }
+  }
+
   return { success: true, role: invitation.role }
+}
+
+export async function acceptAdminInvitationById(
+  invitationId: string,
+  user: { email: string; name?: string | null },
+): Promise<{ success: boolean; error?: string; role?: AdminRole }> {
+  const cleanId = invitationId?.trim()
+  if (!cleanId) {
+    return { success: false, error: 'Undangan tidak ditemukan atau token tidak valid' }
+  }
+
+  const invitation = await prisma.adminInvitation.findUnique({
+    where: { id: cleanId },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      status: true,
+      expiresAt: true,
+    },
+  })
+
+  if (!invitation) {
+    return { success: false, error: 'Undangan tidak ditemukan atau token tidak valid' }
+  }
+
+  return claimInvitationInTransaction(invitation, user)
+}
+
+export async function acceptAdminInvitation(
+  token: string,
+  user: { email: string; name?: string | null },
+): Promise<{ success: boolean; error?: string; role?: AdminRole }> {
+  const invitation = await getAdminInvitationByToken(token)
+
+  if (!invitation) {
+    return { success: false, error: 'Undangan tidak ditemukan atau token tidak valid' }
+  }
+
+  return claimInvitationInTransaction(invitation, user)
 }
 
 export async function listAdminTeam() {
@@ -250,7 +328,13 @@ export async function listAdminTeam() {
     prisma.adminInvitation.findMany({
       where: { status: 'PENDING' },
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        expiresAt: true,
+        createdAt: true,
         invitedBy: {
           select: { email: true, name: true },
         },
@@ -295,28 +379,30 @@ export async function revokeAdminInvitation(invitationId: string): Promise<boole
 
 export async function revokeAdminUser(
   userId: string,
-  requesterEmail: string
+  requesterEmail: string,
 ): Promise<{ success: boolean; error?: string }> {
-  const targetUser = await prisma.adminUser.findUnique({
-    where: { id: userId },
+  return prisma.$transaction(async (tx) => {
+    const targetUser = await tx.adminUser.findUnique({
+      where: { id: userId },
+    })
+
+    if (!targetUser) {
+      return { success: false, error: 'Pengguna tidak ditemukan' }
+    }
+
+    if (targetUser.email.toLowerCase() === requesterEmail.trim().toLowerCase()) {
+      return { success: false, error: 'Anda tidak dapat mencabut hak akses Anda sendiri' }
+    }
+
+    if (isSuperAdminEmail(targetUser.email)) {
+      return { success: false, error: 'Superadmin utama dari konfigurasi env tidak dapat dicabut' }
+    }
+
+    await tx.adminUser.update({
+      where: { id: userId },
+      data: { isActive: false },
+    })
+
+    return { success: true }
   })
-
-  if (!targetUser) {
-    return { success: false, error: 'Pengguna tidak ditemukan' }
-  }
-
-  if (targetUser.email.toLowerCase() === requesterEmail.trim().toLowerCase()) {
-    return { success: false, error: 'Anda tidak dapat mencabut hak akses Anda sendiri' }
-  }
-
-  if (isSuperAdminEmail(targetUser.email)) {
-    return { success: false, error: 'Superadmin utama dari konfigurasi env tidak dapat dicabut' }
-  }
-
-  await prisma.adminUser.update({
-    where: { id: userId },
-    data: { isActive: false },
-  })
-
-  return { success: true }
 }

@@ -245,7 +245,7 @@ function formatAnswer(value: string | undefined) {
 }
 
 function isSignatureImage(value: string | undefined) {
-  return value?.startsWith('data:image/') ?? false
+  return /^data:image\/(png|jpeg|jpg);base64,/i.test(value ?? '')
 }
 
 function formatFileSize(bytes: number): string {
@@ -392,7 +392,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
   const handleCopyPublicUrl = async () => {
     if (!data?.form.slug) return
     try {
-      const url = new URL(`/f/${data.form.slug}`, window.location.origin).toString()
+      const url = new URL(`/f/${encodeURIComponent(data.form.slug)}`, window.location.origin).toString()
       await navigator.clipboard.writeText(url)
       setCopiedPublicUrl(true)
       setFeedback({ type: 'success', message: 'Tautan form publik berhasil disalin' })
@@ -433,7 +433,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
     setExporting(true)
     try {
       const exportParams = new URLSearchParams({
-        submissionIds: selectedIds.join(','),
+        submissionIds: selectedIds.map((id) => encodeURIComponent(id)).join(','),
       })
       const res = await fetch(`/api/admin/forms/${formId}/export?${exportParams.toString()}`)
       if (!res.ok) {
@@ -471,7 +471,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
     setDeleting(true)
     try {
       const res = await fetch(
-        `/api/admin/forms/${formId}/submissions?submissionId=${selectedIds.join(',')}`,
+        `/api/admin/forms/${formId}/submissions?submissionId=${selectedIds.map((id) => encodeURIComponent(id)).join(',')}`,
         { method: 'DELETE' }
       )
       const json = await res.json()
@@ -590,7 +590,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
     setExportingZip(true)
     try {
       const exportParams = new URLSearchParams({
-        submissionIds: selectedIds.join(','),
+        submissionIds: selectedIds.map((id) => encodeURIComponent(id)).join(','),
       })
       const href = `/api/admin/forms/${data.form.id}/export/files?${exportParams.toString()}`
       const res = await fetch(href)
@@ -1387,7 +1387,7 @@ export default function AdminFormSubmissions({ formId }: Props) {
                         <span>{copiedPublicUrl ? 'Tautan Disalin!' : 'Salin Tautan Form'}</span>
                       </button>
                       <a
-                        href={`/f/${data.form.slug}`}
+                        href={`/f/${encodeURIComponent(data.form.slug)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="forms-dashboard-secondary-button"

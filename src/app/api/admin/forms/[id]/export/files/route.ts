@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { FormSubmissionError, normalizeAdminSubmissionFilters } from '@/lib/forms'
 import { exportAdminFormFilesZip } from '@/lib/file-export'
+import { rateLimit } from '@/lib/rate-limit'
+
+const EXPORT_FILES_RATE_LIMIT = { limit: 10, windowMs: 600_000 } // 10 exports per 10 minutes per admin
 
 interface RouteContext {
   params: Promise<{
@@ -14,6 +17,22 @@ export async function GET(request: Request, context: RouteContext) {
 
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const adminKey = session.user?.email?.trim().toLowerCase() || 'unknown'
+  const rl = rateLimit(`admin-export-files:${adminKey}`, EXPORT_FILES_RATE_LIMIT)
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Terlalu banyak permintaan ekspor berkas. Silakan coba lagi nanti.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+          'X-RateLimit-Limit': String(EXPORT_FILES_RATE_LIMIT.limit),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
   }
 
   try {
@@ -45,20 +64,25 @@ export async function GET(request: Request, context: RouteContext) {
         sortBy: normalizedSortBy,
         submissionIds: submissionIds,
       }),
+      { signal: request.signal },
     )
 
     if (result.totalFiles === 0 || !result.stream) {
       return NextResponse.json(
         { error: 'Tidak ada berkas yang diunggah untuk data kiriman ini.' },
-        { status: 404 }
+        { status: 404 },
       )
     }
+
+    const safeFilename = result.filename.replace(/[\r\n"\\/]/g, '_')
 
     return new Response(result.stream, {
       headers: {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${result.filename}"`,
-        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${safeFilename}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {

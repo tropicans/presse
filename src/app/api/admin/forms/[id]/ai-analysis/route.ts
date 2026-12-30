@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { getFormAiAnalysis, generateAndSaveFormAiAnalysis } from '@/lib/ai-analysis'
+import { rateLimit } from '@/lib/rate-limit'
+
+const AI_ANALYSIS_RATE_LIMIT = { limit: 5, windowMs: 10 * 60_000 }
+const SAFE_AI_ERROR_MESSAGES = new Set([
+  'Form tidak ditemukan atau data kosong',
+  'Tidak ada data kiriman yang bisa dianalisis',
+])
 
 interface RouteContext {
   params: Promise<{
@@ -39,14 +46,32 @@ export async function POST(_: NextRequest, context: RouteContext) {
 
   try {
     const { id } = await context.params
+    const adminKey = session.user?.email?.toLowerCase() ?? 'unknown'
+    const rl = rateLimit(`ai-analysis:${adminKey}:${id}`, AI_ANALYSIS_RATE_LIMIT)
+
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Terlalu banyak permintaan analisis AI. Silakan coba lagi nanti.' },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)),
+          },
+        }
+      )
+    }
+
     const analysis = await generateAndSaveFormAiAnalysis(id)
 
     return NextResponse.json({ data: analysis })
   } catch (error) {
     console.error('Error generating AI analysis:', error)
-    const message = error instanceof Error ? error.message : 'Gagal membuat analisis AI'
+    const rawMessage = error instanceof Error ? error.message : ''
+    const safeMessage = SAFE_AI_ERROR_MESSAGES.has(rawMessage) || rawMessage.startsWith('Konfigurasi LLM')
+      ? rawMessage
+      : 'Gagal membuat analisis AI'
     return NextResponse.json(
-      { error: message },
+      { error: safeMessage },
       { status: 500 }
     )
   }

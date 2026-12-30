@@ -1,18 +1,21 @@
 # Project Roadmap
 
-## Current Milestone: v2.5 — UX Audit Remediation & Interaction Polish
+## Current Milestone: v2.6 — Comprehensive Security Hardening
 
-**Goal:** Memperbaiki seluruh temuan audit `/uxaudit` (runtime, kontras mode gelap, halaman status/recovery, alur form publik & radio, hierarki visual editorial, bug HiDPI tanda tangan, serta konsistensi komponen admin) dengan pendekatan *reproducing tests first*, validasi penuh, rebuild Docker, dan verifikasi ulang Playwright live.
+**Goal:** Menutup seluruh temuan audit keamanan defensif (`SECURITY-AUDIT.md`: dependensi kritis, pencabutan sesi JWT, undangan admin, token worker, header HTTP, rate limiting, upload/EXIF/ZIP, prompt injection & PII LLM, formula injection Excel, serta hardening container/Nginx) secara bertahap dimulai dari test reproduksi gagal (RED).
 
 ### Phases
-- [x] **Phase 59:** Reproducing Tests First — RED Phase (`UX-FIX-01`)
-- [x] **Phase 60:** Dark Mode, Status Pages, Auth Hydration & Signature HiDPI Fixes (`UX-FIX-02..07`)
-- [x] **Phase 61:** Public Form Branching, Circular Radio Controls & Real-Time Validation (`UX-FIX-08..11`)
-- [x] **Phase 62:** Editorial Hierarchy, Brand Cohesion & Admin UX Polish (`UX-FIX-12..14`)
-- [x] **Phase 63:** Validation, Smart Container Rebuild & Live Playwright Re-Verification (`UX-FIX-15`)
+- [x] **Phase 64:** Reproducing Security Tests First — RED Phase (`SEC-01`)
+- [x] **Phase 65:** Safe Dependency Upgrades (`npm audit fix`) (`SEC-02`)
+- [x] **Phase 66:** Auth Revocation, Invitation Crypto/Atomicity, Worker Token & Security Headers (`SEC-03..07`)
+- [x] **Phase 67:** Rate Limiting, Upload/EXIF Hardening, Cache Bounds, Atomic File Link & Streaming ZIP (`SEC-08..12`)
+- [x] **Phase 68:** LLM PII/Prompt-Injection Guard, Excel Formula Hardening & API Bounds (`SEC-13..16`)
+- [x] **Phase 69:** Worker Least-Privilege Env, Dockerfile/Compose/Nginx Hardening (`SEC-17`)
+- [x] **Phase 70:** Full Validation, Smart Container Rebuild & Live Security Verification (`SEC-18`)
 
 ## Completed Milestones
 
+- [Milestone v2.5: UX Audit Remediation & Interaction Polish (Shipped: 2026-12-30, `d0cc229`)](REQUIREMENTS.md) — Phases 59-63
 - [Milestone v2.4: Editorial Monochrome Unification & antislop-ui Remediation (Shipped: 2026-12-30, `7a2b809`)](REQUIREMENTS.md) — Phases 54-58
 - [Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)](milestones/v2.3-ROADMAP.md) — Phases 46-53
 - [Milestone v2.2: Agreement & Terms Checkbox Field Support (Shipped: 2026-10-01)](milestones/v2.2-ROADMAP.md) — Phases 41-45

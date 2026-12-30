@@ -52,15 +52,10 @@ x-worker: &worker
   <<: *runtime-image
   restart: unless-stopped
   environment:
-    <<: *app-env
+    INTERNAL_WORKER_TOKEN: ${INTERNAL_WORKER_TOKEN:?INTERNAL_WORKER_TOKEN wajib diisi}
     WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-25}
     WORKER_IDLE_MS: ${WORKER_IDLE_MS:-100}
     WORKER_ERROR_MS: ${WORKER_ERROR_MS:-1000}
-  depends_on:
-    postgres:
-      condition: service_healthy
-    minio:
-      condition: service_healthy
 
 services:
   postgres:
@@ -74,7 +69,7 @@ services:
       - -c
       - shared_buffers=256MB
     ports:
-      - "5443:5432"
+      - "127.0.0.1:5443:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-isian_attendance}
       POSTGRES_USER: ${POSTGRES_USER:-isian_user}
@@ -88,11 +83,14 @@ services:
       retries: 5
 
   minio:
+    # TODO(security): Pin pgsty/silo image by immutable digest in production.
     image: pgsty/silo:latest
     container_name: isian-minio
     restart: unless-stopped
     command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
     environment:
+      # TODO(security): Use a dedicated least-privilege service account for `app`
+      # in production instead of reusing MINIO_ROOT_USER / MINIO_ROOT_PASSWORD.
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}
     volumes:
@@ -134,7 +132,7 @@ services:
     container_name: isian-worker
     command: ["node", "scripts/submission-worker.mjs"]
     environment:
-      <<: *app-env
+      INTERNAL_WORKER_TOKEN: ${INTERNAL_WORKER_TOKEN:?INTERNAL_WORKER_TOKEN wajib diisi}
       WORKER_BASE_URL: http://app:3456
       WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-25}
       WORKER_IDLE_MS: ${WORKER_IDLE_MS:-100}
@@ -164,7 +162,7 @@ services:
     profiles: ["bench"]
     command: ["node", "scripts/submission-worker.mjs"]
     environment:
-      <<: *app-env
+      INTERNAL_WORKER_TOKEN: ${INTERNAL_WORKER_TOKEN:?INTERNAL_WORKER_TOKEN wajib diisi}
       WORKER_BASE_URL: http://app-bench-1:3456
       WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-25}
       WORKER_IDLE_MS: 50
@@ -178,7 +176,7 @@ services:
     profiles: ["bench"]
     command: ["node", "scripts/submission-worker.mjs"]
     environment:
-      <<: *app-env
+      INTERNAL_WORKER_TOKEN: ${INTERNAL_WORKER_TOKEN:?INTERNAL_WORKER_TOKEN wajib diisi}
       WORKER_BASE_URL: http://app-bench-2:3456
       WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-25}
       WORKER_IDLE_MS: 50

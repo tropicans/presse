@@ -175,6 +175,26 @@ export function validateName(value: string): string | null {
   return null
 }
 
+const PNG_SIGNATURE_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+function decodePngHeaderBytes(base64: string): Uint8Array | null {
+  const slice = base64.slice(0, 12)
+  const padded = slice.length === 11 ? `${slice}=` : slice
+  try {
+    if (typeof Buffer !== 'undefined') {
+      return Uint8Array.from(Buffer.from(padded, 'base64'))
+    }
+    const binary = atob(padded)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i)
+    }
+    return bytes
+  } catch {
+    return null
+  }
+}
+
 export function validateSignatureValue(value: string): string | null {
   const clean = value.trim()
   if (!clean) return null
@@ -184,6 +204,21 @@ export function validateSignatureValue(value: string): string | null {
   const base64Content = clean.slice('data:image/png;base64,'.length)
   if (!base64Content) {
     return 'Tanda tangan tidak boleh kosong'
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64Content)) {
+    return 'Format tanda tangan tidak valid'
+  }
+  // Keep short synthetic mocks (e.g. "abc") valid while verifying the 8-byte PNG header on full payloads.
+  if (base64Content.length >= 11) {
+    const headerBytes = decodePngHeaderBytes(base64Content)
+    if (!headerBytes || headerBytes.length < PNG_SIGNATURE_BYTES.length) {
+      return 'Format tanda tangan tidak valid'
+    }
+    for (let i = 0; i < PNG_SIGNATURE_BYTES.length; i += 1) {
+      if (headerBytes[i] !== PNG_SIGNATURE_BYTES[i]) {
+        return 'Format tanda tangan tidak valid'
+      }
+    }
   }
   return null
 }

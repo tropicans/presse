@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { Readable } from 'node:stream'
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web'
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -9,6 +11,8 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import { getStorageConfig, type StorageConfig } from './env'
+
+const VALID_FILE_ID = /^[a-zA-Z0-9_-]{1,128}$/
 
 interface StorageGlobal {
   __s3?: S3Client
@@ -27,6 +31,7 @@ export function buildStorageClient(config: StorageConfig = getStorageConfig()): 
     region: 'us-east-1',
     endpoint: `${config.useSSL ? 'https' : 'http'}://${config.endpoint}:${config.port}`,
     forcePathStyle: true,
+    maxAttempts: 3,
     credentials: {
       accessKeyId: config.accessKey,
       secretAccessKey: config.secretKey,
@@ -87,6 +92,22 @@ export async function getObjectBytes(key: string): Promise<Uint8Array> {
   return response.Body.transformToByteArray()
 }
 
+export async function getObjectStream(key: string): Promise<Readable> {
+  const response = await getStorageClient().send(
+    new GetObjectCommand({ Bucket: getBucket(), Key: key }),
+  )
+
+  if (!response.Body) {
+    throw new Error(`object kosong: ${key}`)
+  }
+
+  if (response.Body instanceof Readable) {
+    return response.Body
+  }
+
+  return Readable.fromWeb(response.Body.transformToWebStream() as NodeWebReadableStream<Uint8Array>)
+}
+
 export async function deleteObject(key: string): Promise<void> {
   await getStorageClient().send(
     new DeleteObjectCommand({ Bucket: getBucket(), Key: key }),
@@ -102,5 +123,8 @@ export async function headBucket(): Promise<void> {
  * so a retried upload overwrites instead of duplicating.
  */
 export function buildObjectKey(fileId: string): string {
+  if (!VALID_FILE_ID.test(fileId)) {
+    throw new Error('fileId tidak valid')
+  }
   return `files/${fileId}`
 }

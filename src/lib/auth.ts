@@ -2,7 +2,7 @@ import { readRequiredEnv, readRequiredEnvList } from './env'
 import type { NextAuthOptions } from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
 import { getServerSession } from 'next-auth'
-import { getEffectiveAdminUser, acceptAdminInvitation } from './admin-invitations'
+import { getEffectiveAdminUser, acceptAdminInvitationById } from './admin-invitations'
 import { prisma } from './prisma'
 
 const googleClientId = readRequiredEnv(process.env, 'GOOGLE_CLIENT_ID')
@@ -15,6 +15,10 @@ function getAdminEmails() {
 
 export const authOptions: NextAuthOptions = {
   secret: nextAuthSecret,
+  session: {
+    strategy: 'jwt',
+    maxAge: 7 * 24 * 60 * 60,
+  },
   providers: [
     GoogleProvider({
       clientId: googleClientId,
@@ -22,9 +26,11 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async signIn({ user }) {
+    async signIn({ user, profile }) {
+      const emailVerified = (profile as { email_verified?: boolean } | undefined)?.email_verified
+      if (emailVerified !== true) return false
       if (!user?.email) return false
-      const normalizedEmail = user.email.toLowerCase()
+      const normalizedEmail = user.email.trim().toLowerCase()
 
       // 1. Check if root superadmin (.env) or active admin in DB
       const effective = await getEffectiveAdminUser(normalizedEmail)
@@ -40,10 +46,12 @@ export const authOptions: NextAuthOptions = {
             status: 'PENDING',
             expiresAt: { gt: new Date() },
           },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
         })
 
         if (pendingInvite) {
-          const claimResult = await acceptAdminInvitation(pendingInvite.token, {
+          const claimResult = await acceptAdminInvitationById(pendingInvite.id, {
             email: normalizedEmail,
             name: user.name,
           })
@@ -58,9 +66,12 @@ export const authOptions: NextAuthOptions = {
     async session({ session }) {
       if (session?.user?.email) {
         const effective = await getEffectiveAdminUser(session.user.email)
-        if (effective) {
+        if (effective && effective.isActive) {
           session.user.role = effective.role
           session.user.isSuperAdmin = effective.isSuperAdmin
+        } else {
+          session.user.role = undefined
+          session.user.isSuperAdmin = undefined
         }
       }
       return session
@@ -73,7 +84,13 @@ export const authOptions: NextAuthOptions = {
 }
 
 export async function getAdminSession() {
-  return await getServerSession(authOptions)
+  const session = await getServerSession(authOptions)
+  if (!session?.user?.email) return null
+  const effective = await getEffectiveAdminUser(session.user.email)
+  if (!effective || !effective.isActive) return null
+  session.user.role = effective.role
+  session.user.isSuperAdmin = effective.isSuperAdmin
+  return session
 }
 
 export function isAdminEmail(email: string): boolean {

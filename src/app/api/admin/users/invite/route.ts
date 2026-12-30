@@ -3,20 +3,27 @@ import { getAdminSession } from '@/lib/auth'
 import { createAdminInvitation } from '@/lib/admin-invitations'
 import { getAppBaseUrl } from '@/lib/env'
 
+const ALLOWED_INVITE_ERROR_FRAGMENTS = [
+  'Email tidak valid',
+  'sudah aktif',
+  'Superadmin utama',
+  'Peran tidak valid',
+]
+
 export async function POST(req: NextRequest) {
   const session = await getAdminSession()
 
   if (!session?.user?.email) {
     return NextResponse.json(
       { error: 'Sesi tidak valid atau telah berakhir' },
-      { status: 401 }
+      { status: 401 },
     )
   }
 
   if (!session.user.isSuperAdmin) {
     return NextResponse.json(
       { error: 'Hanya Superadmin yang berhak membuat undangan admin baru' },
-      { status: 403 }
+      { status: 403 },
     )
   }
 
@@ -26,14 +33,21 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json(
       { error: 'Format data JSON tidak valid' },
-      { status: 400 }
+      { status: 400 },
+    )
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json(
+      { error: 'Format data JSON tidak valid' },
+      { status: 400 },
     )
   }
 
   if (!body.email || typeof body.email !== 'string') {
     return NextResponse.json(
       { error: 'Alamat email wajib diisi' },
-      { status: 400 }
+      { status: 400 },
     )
   }
 
@@ -53,7 +67,14 @@ export async function POST(req: NextRequest) {
       inviteUrl,
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Gagal membuat undangan'
-    return NextResponse.json({ error: message }, { status: 400 })
+    const rawMessage = error instanceof Error ? error.message : ''
+    const isDomainError = ALLOWED_INVITE_ERROR_FRAGMENTS.some((fragment) =>
+      rawMessage.includes(fragment),
+    )
+    if (isDomainError) {
+      return NextResponse.json({ error: rawMessage }, { status: 400 })
+    }
+    console.error('[admin/users/invite] Unexpected error:', error)
+    return NextResponse.json({ error: 'Gagal membuat undangan' }, { status: 500 })
   }
 }
