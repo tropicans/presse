@@ -83,15 +83,15 @@ services:
       retries: 5
 
   minio:
-    # TODO(security): Pin pgsty/silo image by immutable digest in production.
-    image: pgsty/silo:latest
+    # Pinned multi-arch OCI index digest for pgsty/silo:latest (linux/amd64 + linux/arm64, resolved 2026-12-31).
+    image: pgsty/silo@sha256:4689ceceda2aa0fd266c3c25036442a5c3af47abff78598a29c6df567c0942b8
     container_name: isian-minio
     restart: unless-stopped
     command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
     environment:
-      # TODO(security): Rotate to separate MINIO_ROOT_USER / MINIO_ROOT_PASSWORD
-      # and a scoped MINIO_ACCESS_KEY / MINIO_SECRET_KEY service account for `app`
-      # in production; defaults fall back to MINIO_ACCESS_KEY / MINIO_SECRET_KEY
+      # Production ops: set separate MINIO_ROOT_USER / MINIO_ROOT_PASSWORD and a
+      # bucket-scoped MINIO_ACCESS_KEY / MINIO_SECRET_KEY service account for `app`
+      # (see .env.production.example). Falls back to MINIO_ACCESS_KEY / MINIO_SECRET_KEY
       # so existing deployments continue working unchanged.
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}}
