@@ -1,21 +1,19 @@
-# Requirements — Milestone v2.9: Form Builder P1 — Templates & 3-Tab Editor
+# Requirements — Milestone v3.0: Form Builder P2 (Duplication, Tab Badges & Modular Split)
 
-**Goal:** Mengubah pengalaman membuat form dari "rumit & penuh kontrol sekaligus" menjadi alur cepat berbasis template dan 3 tab fokus tanpa mengubah skema database.
+**Goal:** Menambahkan duplikasi form 1-klik di dashboard admin, badge jumlah error di tab editor saat validasi gagal, serta memecah `AdminFormEditor.tsx` menjadi sub-komponen kecil yang mudah dirawat tanpa mengubah skema database atau perilaku runtime.
 
-## Active Requirements
+## Validated Requirements
 
-- **FORM-01 (Template Picker pada "Buat form baru"):**
-  - Tambahkan katalog murni `src/lib/form-templates.ts` berisi 5 template siap pakai: `blank` (Kosong), `event_registration` (Pendaftaran Event), `attendance_signature` (Presensi + Tanda Tangan), `evaluation_survey` (Survei Evaluasi), dan `quiz` (Kuis).
-  - `POST /api/admin/forms` & `createAdminForm(title, templateId?)` menerima `templateId` opsional tervalidasi ketat (backward-compatible bila tidak dikirim).
-  - Modal `"Buat form baru"` di `AdminFormsList.tsx` mengosongkan default judul dengan placeholder jelas dan menampilkan kartu pilihan template monokrom.
-- **FORM-02 (Editor 3 Tab + Topbar Publikasikan & `Ctrl+S`):**
-  - Tata ulang workspace `AdminFormEditor.tsx` menjadi 3 tab fokus dengan `role="tablist"` & navigasi keyboard panah kiri/kanan:
-    - **`Pertanyaan`** (default, 1 kolom fokus lega: Judul + Deskripsi ringkas → Filter langkah hanya saat multi-langkah → Kartu pertanyaan → Toolbar tambah bawah).
-    - **`Langkah & Alur`** (panel `Langkah Form` + `Peta Navigasi Formulir (Outline)` terbuka default dengan klik lompat otomatis pindah ke tab `Pertanyaan`).
-    - **`Pengaturan & Bagikan`** (`Pesan sukses`, `Status`, `Mode`, `Nilai lulus (%)`, dan `Bagikan form`).
-  - Tambahkan tombol eksplisit **`Publikasikan`** di topbar saat `form.status !== 'PUBLISHED'` dan pintasan **`Ctrl+S` / `Cmd+S`** untuk menyimpan.
-- **FORM-03 (Fast Option Entry):**
-  - Menekan `Enter` di dalam input label opsi (`radio`/`select`/`likert`) menambahkan opsi baru tepat di bawahnya dan langsung memfokuskan input opsi baru tersebut.
-- **FORM-04 (Inline Validation per Kartu & Auto-Scroll):**
-  - Sebelum menyimpan (manual `Simpan` maupun `Publikasikan`), jalankan `getFormValidationErrors(form)` di `admin-form-editor-utils.ts`.
-  - Tampilkan pesan error inline langsung di kartu pertanyaan yang bermasalah (dan judul kosong di header), otomatis pindah ke tab `Pertanyaan`, buka kartu bermasalah, scroll halus, dan arahkan fokus ke input tersebut.
+- **P2-01 (Form Duplication API & UI):**
+  - Endpoint `POST /api/admin/forms/[id]/duplicate` terproteksi CSRF (`isAllowedOrigin`) dan sesi admin (`getAdminSession`).
+  - `buildDuplicatedFormPlan` & `duplicateAdminFormRecord` di `src/lib/form-admin.ts` menduplikasi form sebagai `DRAFT` dengan `workflow: 'STANDARD'`, memetakan ulang seluruh `fieldId` pada `pages`, `conditionalRoutes`, `copyRules`, dan `fileConfigs`.
+  - Tombol `Duplikat` pada menu `Lainnya` di `AdminFormsList.tsx` lengkap dengan status `Menduplikasi...` dan refresh daftar.
+- **P2-02 (Tab Error-Count Badges):**
+  - Tab `Pertanyaan` dan `Langkah & Alur` menampilkan badge `.admin-step-tab-badge.error` (kontras aman light/dark mode) berisi jumlah masalah saat validasi gagal, dan otomatis hilang ketika diperbaiki.
+- **P2-03 (Modular Split `AdminFormEditor.tsx`):**
+  - Memecah `AdminFormEditor.tsx` ke `src/components/form-editor/` (`types.ts`, `DescriptionEditor.tsx`, `FieldCard.tsx`, `StepsTab.tsx`, `SettingsTab.tsx`) hingga file orkestrator `< 1.000` baris dengan seluruh kontrak v2.8 & v2.9 tetap hijau.
+
+## Previously Shipped
+
+- Milestone v2.9 (`FORM-01..04`, commit `1018c8f`): Template picker, editor 3 tab, `Publikasikan`, `Ctrl+S`, `Enter` tambah opsi, dan validasi inline per kartu.
+- Milestone v2.8 (`EDIT-01..04`, commit `35db6d4`): Auto-save guard + stable keys, progressive disclosure, bottom add toolbar + auto-focus, konfirmasi merge & undo hapus field.

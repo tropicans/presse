@@ -11433,6 +11433,12 @@ html[data-theme='dark'] .users-btn-danger-solid {
   font-weight: 500;
 }
 
+.admin-step-tab-badge.error {
+  background: var(--bg-error, var(--error-50));
+  color: var(--text-error, var(--error-700));
+  border: 1px solid var(--text-error, var(--error-600));
+}
+
 @media (max-width: 640px) {
   .admin-template-grid {
     grid-template-columns: 1fr;

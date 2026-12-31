@@ -39,6 +39,7 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [pendingDeleteForm, setPendingDeleteForm] = useState<AdminFormListItem | null>(null)
@@ -212,6 +213,30 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
   }
 
 
+
+  const handleDuplicateForm = async (form: AdminFormListItem) => {
+    setDuplicatingId(form.id)
+    setFeedback(null)
+
+    try {
+      const res = await fetch(`/api/admin/forms/${form.id}/duplicate`, {
+        method: 'POST',
+      })
+      const json = await res.json()
+
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: json.error || 'Gagal menduplikasi form' })
+        return
+      }
+
+      setFeedback({ type: 'success', message: `Salinan "${json.data.title}" berhasil dibuat sebagai Draft` })
+      await loadForms()
+    } catch {
+      setFeedback({ type: 'error', message: 'Gagal menduplikasi form' })
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
 
   const handleDeleteForm = (form: AdminFormListItem) => {
     const reason = getDeleteDisabledReason(form)
@@ -800,6 +825,17 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
                                       {copiedSlug === form.slug ? 'Tersalin' : 'Salin link'}
                                     </button>
                                   )}
+                                  <button
+                                    type="button"
+                                    className="forms-dashboard-share-link"
+                                    onClick={(event) => {
+                                      closeDetailsMenu(event.currentTarget.closest('details'))
+                                      void handleDuplicateForm(form)
+                                    }}
+                                    disabled={duplicatingId !== null}
+                                  >
+                                    {duplicatingId === form.id ? 'Menduplikasi...' : 'Duplikat'}
+                                  </button>
                                   <button
                                     type="button"
                                     className="forms-dashboard-share-link danger"

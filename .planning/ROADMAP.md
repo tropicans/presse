@@ -1,17 +1,18 @@
 # Project Roadmap
 
-## Current Milestone: v2.9 — Form Builder P1: Templates & 3-Tab Editor
+## Current Milestone: v3.0 — Form Builder P2: Duplication, Tab Badges & Modular Split
 
-**Goal:** Template Picker saat membuat form baru, workspace editor 3 tab (`Pertanyaan` | `Langkah & Alur` | `Pengaturan & Bagikan`), tombol `Publikasikan` + `Ctrl+S`, pintasan `Enter` tambah opsi, dan validasi inline per kartu dengan auto-scroll/focus.
+**Goal:** Duplikasi form 1-klik (`POST /api/admin/forms/[id]/duplicate`), badge jumlah error pada tab editor, pemecahan `AdminFormEditor.tsx` ke `src/components/form-editor/`, dan perapian dokumentasi planning.
 
 ### Phases
-- [x] **Phase 79:** Reproducing Tests First — RED Phase (`FORM-01..04`)
-- [x] **Phase 80:** Template Catalog & `"Buat form baru"` Template Picker (`FORM-01`)
-- [x] **Phase 81:** 3-Tab Editor Workspace, `Publikasikan` & `Ctrl+S` (`FORM-02`)
-- [x] **Phase 82:** Fast Option Entry, Inline Card Validation (`FORM-03`, `FORM-04`), Validation, Rebuild & Live Verification
+- [x] **Phase 83:** Reproducing Tests First — RED Phase (`P2-01..03`)
+- [x] **Phase 84:** Form Duplication Backend, API Route & Dashboard Button (`P2-01`)
+- [x] **Phase 85:** Tab Error-Count Badges & Modular `AdminFormEditor` Split (`P2-02`, `P2-03`)
+- [x] **Phase 86:** Planning Docs Cleanup, Validation, Rebuild & Live Verification
 
 ## Completed Milestones
 
+- [Milestone v2.9: Form Builder P1 — Templates & 3-Tab Editor (Shipped: 2026-12-31, `1018c8f`)](REQUIREMENTS.md) — Phases 79-82
 - [Milestone v2.8: Form Builder P0 UX Quick Wins (Shipped: 2026-12-31, `35db6d4`)](REQUIREMENTS.md) — Phases 75-78
 - [Milestone v2.7: Deep Security Debt Remediation (Shipped: 2026-12-30, `11802ba`, quick follow-ups `4c8824d`..`42c8402`)](REQUIREMENTS.md) — Phases 71-74
 - [Milestone v2.6: Comprehensive Security Hardening (Shipped: 2026-12-30, `5fd5c13` + `21e8d5a`)](REQUIREMENTS.md) — Phases 64-70

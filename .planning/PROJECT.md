@@ -7,17 +7,18 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
-Milestone **v2.9 Form Builder P1 — Templates & 3-Tab Editor** in progress (Phases 79-82).
+Milestone **v3.0 Form Builder P2 — Duplication, Tab Error Badges & Modular Split** completed (2026-12-31).
+Milestone **v2.9 Form Builder P1 — Templates & 3-Tab Editor** shipped (2026-12-31, commit `1018c8f`).
 Milestone **v2.8 Form Builder P0 UX Quick Wins** shipped (2026-12-31, commit `35db6d4`).
 Milestone **v2.7 Deep Security Debt Remediation** shipped (2026-12-30, commit `11802ba`, rate-limit/k6 `4c8824d`, quick ops/CSP/Redis/forms split `9cabcc9`..`42c8402`).
 Milestone **v2.6 Comprehensive Security Hardening** shipped (2026-12-30, commit `5fd5c13`, ops cleanup `21e8d5a`).
 Milestone **v2.5 UX Audit Remediation & Interaction Polish** shipped (2026-12-30, commit `d0cc229`).
 Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** shipped (2026-12-30, commit `7a2b809`).
 Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
-Phases 1-74 completed across milestones v1.1 - v2.7.
+Phases 1-86 completed across milestones v1.1 - v3.0.
 
 ## Next Milestone Goals
-Complete Milestone v2.9 (P1 UX improvements): Template Picker in `"Buat form baru"` (`AdminFormsList.tsx` + `POST /api/admin/forms` + `src/lib/form-templates.ts`), 3-tab simplified editor (`Pertanyaan` | `Langkah & Alur` | `Pengaturan & Bagikan`), explicit topbar `Publikasikan` button, `Ctrl+S` save shortcut, `Enter`-to-add-option shortcut, and inline per-card validation errors with auto-scroll/focus.
+Deploy `v2.8`–`v3.0` to production VPS, perform browser OAuth smoke testing & CSP check, and address manual production ops items (MinIO root credential rotation, image digest check, separating `prisma migrate deploy` before multi-instance scaling).
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>
@@ -172,14 +173,13 @@ Complete Milestone v2.9 (P1 UX improvements): Template Picker in `"Buat form bar
 - ✓ **BUILDER-08**: 1-Click Field Duplicate — Duplikasi field instan beserta konfigurasi dan opsi pada langkah yang sama (Validated in Phase 16)
 - ✓ **BUILDER-09**: Active Step Field Insertion — Field baru otomatis ditambahkan ke langkah yang sedang aktif (Validated in Phase 14)
 - ✓ **BUILDER-10**: Sticky Workspace Header & Toolbar — Sticky action header dan toolbar yang menjaga tombol kontrol tetap dalam jangkauan (Validated in Phase 16)
+- ✓ **FILE-01** - **FILE-07**: File Upload & MinIO Object Storage (Validated in Milestone v2.3, shipped 2026-11-16)
+- ✓ **AGREE-01** - **AGREE-05**: Agreement & Terms Checkbox Field Support (Validated in Milestone v2.2, shipped 2026-10-01)
+- ✓ **FORM-01** - **FORM-04**: Form Builder P1 — Templates, 3-Tab Editor, `Publikasikan`, `Ctrl+S`, `Enter` Option Entry & Inline Card Validation (Validated in Milestone v2.9, commit `1018c8f`)
+- ✓ **P2-01** - **P2-03**: Form Builder P2 — Form Duplication API/UI, Tab Error-Count Badges & Modular `src/components/form-editor/` Split (Validated in Milestone v3.0)
 
 ### Active
-- [ ] **FILE-01** s/d **FILE-07**: File Upload & MinIO Object Storage (v2.3 - dirumuskan di REQUIREMENTS.md)
-- [ ] **AGREE-01**: Skema DB dan model domain untuk tipe field `CHECKBOX` / persetujuan, termasuk validasi server-side wajib centang saat `required: true`.
-- [ ] **AGREE-02**: Antarmuka konfigurasi tipe field Checkbox Persetujuan pada Form Editor (`AdminFormEditor.tsx`) dengan teks klausul dan toggle wajib.
-- [ ] **AGREE-03**: Rendering elemen checkbox persetujuan interaktif pada `AttendanceForm.tsx` dan `AdminFormPreview.tsx` dengan validasi client-side auto-scroll/focus saat belum dicentang.
-- [ ] **AGREE-04**: Integrasi tampilan jawaban di dashboard kiriman (`AdminFormSubmissions.tsx`), ekspor data Excel/CSV, dan analitik distribusi.
-- [ ] **AGREE-05**: Multi-tier QA: automated tests di `forms.test.ts`, lint, tsc, Next.js standalone build, dan Docker verification.
+*(Tidak ada requirement aktif — seluruh fitur v2.9 & v3.0 selesai dan tervalidasi.)*
 
 ### Out of Scope
 - Perubahan arsitektur basis data atau skema SQL publik (struktur `pages` dan `fields` JSON sudah mendukung multi-step).
@@ -223,4 +223,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-16 for Milestone v2.3*
+*Last updated: 2026-12-31 for Milestone v3.0*

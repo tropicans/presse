@@ -8,6 +8,7 @@ import {
 import {
   createAdminFormRecord,
   deleteAdminFormRecord,
+  duplicateAdminFormRecord,
   getAdminFormDetailRecord,
   listAdminFormsRecord,
   updateAdminFormRecord,
@@ -1153,6 +1154,10 @@ export async function updateAdminForm(id: string, payload: UpdateAdminFormPayloa
 
 export async function createAdminForm(title: string, templateId?: FormTemplateId) {
   return createAdminFormRecord(title, formAdminDeps, templateId)
+}
+
+export async function duplicateAdminForm(id: string) {
+  return duplicateAdminFormRecord(id, formAdminDeps)
 }
 
 export async function deleteAdminForm(id: string) {
