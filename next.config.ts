@@ -11,7 +11,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "archiver"],
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "archiver", "ioredis"],
   turbopack: {
     root: process.cwd(),
   },

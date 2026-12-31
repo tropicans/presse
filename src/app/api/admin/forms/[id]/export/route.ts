@@ -6,7 +6,7 @@ import {
   FormSubmissionError,
   normalizeAdminSubmissionFilters,
 } from '@/lib/forms'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimitAsync } from '@/lib/rate-limit'
 
 const EXPORT_RATE_LIMIT = { limit: 15, windowMs: 10 * 60_000 }
 
@@ -24,7 +24,7 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   const adminKey = session.user?.email?.toLowerCase() ?? 'unknown'
-  const rl = rateLimit(`admin-form-export:${adminKey}`, EXPORT_RATE_LIMIT)
+  const rl = await rateLimitAsync(`admin-form-export:${adminKey}`, EXPORT_RATE_LIMIT)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan ekspor. Silakan coba lagi nanti.' },

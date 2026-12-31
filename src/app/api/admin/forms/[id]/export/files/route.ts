@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { FormSubmissionError, normalizeAdminSubmissionFilters } from '@/lib/forms'
 import { exportAdminFormFilesZip } from '@/lib/file-export'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimitAsync } from '@/lib/rate-limit'
 
 const EXPORT_FILES_RATE_LIMIT = { limit: 10, windowMs: 600_000 } // 10 exports per 10 minutes per admin
 
@@ -20,7 +20,7 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   const adminKey = session.user?.email?.trim().toLowerCase() || 'unknown'
-  const rl = rateLimit(`admin-export-files:${adminKey}`, EXPORT_FILES_RATE_LIMIT)
+  const rl = await rateLimitAsync(`admin-export-files:${adminKey}`, EXPORT_FILES_RATE_LIMIT)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan ekspor berkas. Silakan coba lagi nanti.' },

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'node:crypto'
-import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import { getClientIp, rateLimitAsync } from '@/lib/rate-limit'
 import { readPositiveIntEnv } from '@/lib/env'
 import { getPublicFormBySlug } from '@/lib/forms'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const uploadRateLimit = getUploadRateLimit()
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`public-file-upload:${ip}`, uploadRateLimit)
+    const rl = await rateLimitAsync(`public-file-upload:${ip}`, uploadRateLimit)
 
     if (!rl.allowed) {
       return NextResponse.json(

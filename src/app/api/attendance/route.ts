@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAdminSession } from '@/lib/auth'
-import { rateLimit, getClientIp } from '@/lib/rate-limit'
+import { getClientIp, rateLimitAsync } from '@/lib/rate-limit'
 import { createAttendanceSubmission, FormSubmissionError } from '@/lib/forms'
 
 // Rate limit: 5 submissions per minute per IP (generous for 700 users)
@@ -12,7 +12,7 @@ const GET_RATE_LIMIT = { limit: 30, windowMs: 60_000 }
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`post:${ip}`, POST_RATE_LIMIT)
+    const rl = await rateLimitAsync(`post:${ip}`, POST_RATE_LIMIT)
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Terlalu banyak permintaan. Silakan coba lagi nanti.' },
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     // Rate limiting
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`get:${ip}`, GET_RATE_LIMIT)
+    const rl = await rateLimitAsync(`get:${ip}`, GET_RATE_LIMIT)
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Terlalu banyak permintaan. Silakan coba lagi nanti.' },

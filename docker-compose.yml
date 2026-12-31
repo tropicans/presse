@@ -32,6 +32,7 @@ x-benchmark-app: &benchmark-app
     DB_POOL_IDLE_TIMEOUT_MS: ${DB_POOL_IDLE_TIMEOUT_MS:-30000}
     SUBMISSION_JOB_DELAY_SECONDS: ${SUBMISSION_JOB_DELAY_SECONDS:-5}
     RATE_LIMIT_SINGLE_INSTANCE_OK: ${RATE_LIMIT_SINGLE_INSTANCE_OK:-false}
+    REDIS_URL: ${REDIS_URL:-}
   depends_on:
     postgres:
       condition: service_healthy
@@ -201,6 +202,21 @@ services:
       - app-bench-2
       - app-bench-3
       - app-bench-4
+
+  redis:
+    # Optional shared rate-limit store for multi-instance or high-concurrency events.
+    # Enable with: docker compose --env-file .env.production --profile redis up -d redis
+    # Pinned multi-arch OCI index digest for redis:7-alpine (7.4.12-alpine, resolved 2026-12-31).
+    image: redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    profiles: ["redis", "bench"]
+    container_name: isian-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 volumes:
   pgdata:

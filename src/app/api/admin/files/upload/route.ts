@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { recordFileUpload } from '@/lib/file-storage'
 import { validateUploadFile, MAX_GLOBAL_FILE_SIZE_MB } from '@/lib/file-upload-validation'
 import { stripImageMetadata } from '@/lib/image-exif'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimitAsync } from '@/lib/rate-limit'
 import { PayloadTooLargeError, readLimitedFormData } from '@/lib/stream-limit'
 
 const MAX_REQUEST_BYTES = 55 * 1024 * 1024
@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const adminKey = session.user?.email?.trim().toLowerCase() || 'unknown'
-  const rl = rateLimit(`admin-upload:${adminKey}`, ADMIN_UPLOAD_RATE_LIMIT)
+  const rl = await rateLimitAsync(`admin-upload:${adminKey}`, ADMIN_UPLOAD_RATE_LIMIT)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan unggah berkas. Silakan coba lagi nanti.' },

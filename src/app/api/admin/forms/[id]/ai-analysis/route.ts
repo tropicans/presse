@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { getFormAiAnalysis, generateAndSaveFormAiAnalysis } from '@/lib/ai-analysis'
 import { isAllowedOrigin } from '@/lib/csrf'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimitAsync } from '@/lib/rate-limit'
 
 const AI_ANALYSIS_RATE_LIMIT = { limit: 5, windowMs: 10 * 60_000 }
 const SAFE_AI_ERROR_MESSAGES = new Set([
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params
     const adminKey = session.user?.email?.toLowerCase() ?? 'unknown'
-    const rl = rateLimit(`ai-analysis:${adminKey}:${id}`, AI_ANALYSIS_RATE_LIMIT)
+    const rl = await rateLimitAsync(`ai-analysis:${adminKey}:${id}`, AI_ANALYSIS_RATE_LIMIT)
 
     if (!rl.allowed) {
       return NextResponse.json(

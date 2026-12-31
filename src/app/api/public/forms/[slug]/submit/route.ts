@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readPositiveIntEnv } from '@/lib/env'
-import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import { getClientIp, rateLimitAsync } from '@/lib/rate-limit'
 import { createPublicFormSubmission, FormSubmissionError } from '@/lib/forms'
 
 const VALID_SLUG_PATTERN = /^[a-z0-9-]+$/
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const postRateLimit = getPostRateLimit()
     const ip = getClientIp(request.headers)
-    const rl = rateLimit(`public-form:${slug}:${ip}`, postRateLimit)
+    const rl = await rateLimitAsync(`public-form:${slug}:${ip}`, postRateLimit)
 
     if (!rl.allowed) {
       return NextResponse.json(

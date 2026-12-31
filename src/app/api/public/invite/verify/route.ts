@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminInvitationByToken } from '@/lib/admin-invitations'
-import { getClientIp, rateLimit } from '@/lib/rate-limit'
+import { getClientIp, rateLimitAsync } from '@/lib/rate-limit'
 
 const VERIFY_RATE_LIMIT = { limit: 30, windowMs: 60_000 } // 30 requests per minute per IP
 
 export async function GET(req: NextRequest) {
   const ip = getClientIp(req.headers)
-  const rl = rateLimit(`invite-verify:${ip}`, VERIFY_RATE_LIMIT)
+  const rl = await rateLimitAsync(`invite-verify:${ip}`, VERIFY_RATE_LIMIT)
   if (!rl.allowed) {
     return NextResponse.json(
       { error: 'Terlalu banyak permintaan verifikasi undangan. Silakan coba lagi nanti.' },
