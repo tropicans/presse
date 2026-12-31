@@ -5,10 +5,10 @@ milestone_name: Deep Security Debt Remediation
 current_phase: 74
 current_phase_name: Completed
 status: completed
-last_updated: "2026-12-31T00:57:48.794Z"
+last_updated: "2026-12-31T01:03:34.496Z"
 last_activity: 2026-12-31
 last_activity_desc: "Completed quick task 261231-b1j: pin pgsty/silo digest and clean docker-compose security TODOs"
-state_head: 9cabcc99828c71f1b31f5ee6f86cda2721e33b83
+state_head: 4d970da15716490680be924309744bfe9213eed0
 progress:
   total_phases: 4
   completed_phases: 4
@@ -23,7 +23,7 @@ progress:
 
 Phase: 74 (Completed)
 Status: Milestone v2.7 completed & verified live on http://127.0.0.1:3456
-Last activity: 2026-12-31 - Completed quick task 261231-b1j: pin pgsty/silo digest and clean docker-compose security TODOs
+Last activity: 2026-12-31 - Completed quick task 261231-b2z: add nonce-based Content-Security-Policy via Next.js 16 proxy
 
 ## Phases Summary
 
@@ -37,3 +37,4 @@ Last activity: 2026-12-31 - Completed quick task 261231-b1j: pin pgsty/silo dige
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261231-b1j | pin pgsty/silo digest and clean docker-compose security TODOs | 2026-12-31 | 9cabcc9 | [261231-b1j-pin-pgsty-silo-digest-and-clean-docker-c](./quick/261231-b1j-pin-pgsty-silo-digest-and-clean-docker-c/) |
+| 261231-b2z | add nonce-based Content-Security-Policy via Next.js 16 proxy | 2026-12-31 | 4d970da | [261231-b2z-add-nonce-based-content-security-policy-](./quick/261231-b2z-add-nonce-based-content-security-policy-/) |
