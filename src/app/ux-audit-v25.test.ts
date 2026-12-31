@@ -96,7 +96,7 @@ describe('Milestone v2.5 — UX Audit Reproducing Tests (RED before fixes)', () 
   })
 
   it('UX-FIX-10: focuses radio fieldset group on validation error instead of highlighting one unselected option', () => {
-    const afSrc = read('src/components/AttendanceForm.tsx')
+    const afSrc = `${read('src/components/AttendanceForm.tsx')}\n${read('src/components/attendance-form/ChoiceField.tsx')}`
 
     expect(afSrc).toContain('id={`${field.name}-group`}')
     expect(afSrc).toContain('tabIndex={-1}')

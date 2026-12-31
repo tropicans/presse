@@ -48,7 +48,11 @@ describe('File Field Renderer (Plan 47-02)', () => {
     const globalsCssPath = path.resolve(process.cwd(), 'src/app/globals.css')
 
     const previewSrc = fs.readFileSync(previewPath, 'utf8')
-    const attendanceSrc = fs.readFileSync(attendancePath, 'utf8')
+    const attendanceSrc = [
+      fs.readFileSync(attendancePath, 'utf8'),
+      fs.readFileSync(path.resolve(process.cwd(), 'src/components/attendance-form/FileDropzoneField.tsx'), 'utf8'),
+      fs.readFileSync(path.resolve(process.cwd(), 'src/components/attendance-form/form-helpers.ts'), 'utf8'),
+    ].join('\n')
     const globalsCss = fs.readFileSync(globalsCssPath, 'utf8')
 
     it('asserts AdminFormPreview includes inert dropzone with upload SVG icon and D-06 notice', () => {
