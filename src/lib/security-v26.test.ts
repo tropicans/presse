@@ -127,8 +127,11 @@ describe('Milestone v2.6 — Security Audit Reproducing Tests (RED before fixes)
   })
 
   it('SEC-14 (H4): escapeExcelFormula guards tab/CR/LF and is used in legacy /api/attendance/export', () => {
+    const excelSrc = read('src/lib/form-excel-export.ts')
+    expect(excelSrc).toMatch(/escapeExcelFormula[\s\S]{0,400}\[=\+\\-@\\t\\r\\n\]/)
+
     const formsSrc = read('src/lib/forms.ts')
-    expect(formsSrc).toMatch(/escapeExcelFormula[\s\S]{0,400}\[=\+\\-@\\t\\r\\n\]/)
+    expect(formsSrc).toContain('escapeExcelFormula')
 
     const attExp = read('src/app/api/attendance/export/route.ts')
     expect(attExp).toContain('escapeExcelFormula')

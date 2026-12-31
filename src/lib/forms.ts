@@ -1,7 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import type { JsonValue, Sql } from '@prisma/client/runtime/client'
 import { PrismaClientKnownRequestError, join, sqltag as sql } from '@prisma/client/runtime/client'
-import ExcelJS from 'exceljs'
 import { prisma } from '@/lib/prisma'
 import {
   linkFilesToSubmission,
@@ -22,250 +21,111 @@ import {
 } from '@/lib/form-analytics'
 
 
+import {
+  ADMIN_EXCEL_EXPORT_ROW_LIMIT,
+  buildAdminFormSubmissionsWorkbook,
+  escapeExcelFormula,
+} from './form-excel-export'
+import {
+  applyAdminSubmissionFilters,
+  MAX_ADMIN_SUBMISSION_PAGE_SIZE,
+  normalizeAdminSubmissionFilters,
+  normalizeAdminSubmissionPagination,
+  paginateAdminSubmissions,
+} from './form-submission-filters'
+import {
+  FormSubmissionError,
+  type AdminEditableField,
+  type AdminEditableFieldOption,
+  type AdminFormDetail,
+  type AdminFormListItem,
+  type AdminFormPage,
+  type AdminFormSubmissionItem,
+  type AdminFormSubmissionsResult,
+  type AdminSubmissionFileItem,
+  type AdminSubmissionFilters,
+  type AdminSubmissionPagination,
+  type CheckboxField,
+  type FieldType,
+  type FileField,
+  type FileFieldConfig,
+  type FileFieldPreset,
+  type FormAnalyticsOptions,
+  type FormAnalyticsResult,
+  type FormBranchingConfig,
+  type FormConditionalRoute,
+  type FormField,
+  type FormFieldCopyRule,
+  type FormFieldType,
+  type FormMode,
+  type FormPageDefinition,
+  type FormSettings,
+  type FormStepDefinition,
+  type FormWorkflow,
+  type PublicFormDefinition,
+  type PublicSubmissionResult,
+  type PublicSubmissionSummary,
+  type QuizSettings,
+  type RadioField,
+  type SelectField,
+  type SignatureField,
+  type TextField,
+  type YesNoField,
+} from './form-types'
+
+export {
+  escapeExcelFormula,
+  FormSubmissionError,
+  normalizeAdminSubmissionFilters,
+  normalizeAdminSubmissionPagination,
+}
+export type {
+  AdminEditableField,
+  AdminEditableFieldOption,
+  AdminFormDetail,
+  AdminFormListItem,
+  AdminFormPage,
+  AdminFormSubmissionItem,
+  AdminFormSubmissionsResult,
+  AdminSubmissionFileItem,
+  AdminSubmissionFilters,
+  AdminSubmissionPagination,
+  CheckboxField,
+  FileField,
+  FileFieldConfig,
+  FileFieldPreset,
+  FormAnalyticsOptions,
+  FormAnalyticsResult,
+  FormBranchingConfig,
+  FormField,
+  FormFieldCopyRule,
+  FormFieldType,
+  FormMode,
+  FormPageDefinition,
+  FormSettings,
+  FormStepDefinition,
+  FormWorkflow,
+  PublicFormDefinition,
+  PublicSubmissionResult,
+  PublicSubmissionSummary,
+  QuizSettings,
+  RadioField,
+  SelectField,
+  SignatureField,
+  TextField,
+  YesNoField,
+}
+
 const MAX_TEXT_LENGTH = 500
 const MAX_SIGNATURE_LENGTH = 500000
 const FILE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DEFAULT_QUIZ_PASS_PERCENTAGE = 70
-const ADMIN_EXCEL_EXPORT_ROW_LIMIT = 500
 const ATTENDANCE_FORM_SLUG = 'attendance-template'
 const ATTENDANCE_FORM_ID = 'attendance-template-form'
 const ATTENDANCE_PARTICIPANT_TYPE_OPTIONS = ['Internal', 'Eksternal'] as const
 const WEBINAR_CORE_FIELD_ID_PREFIX = 'webinar-core-'
 
-type FieldType = 'SHORT_TEXT' | 'LONG_TEXT' | 'RADIO' | 'SELECT' | 'YES_NO' | 'SIGNATURE' | 'CHECKBOX' | 'FILE'
-export type FormWorkflow = 'STANDARD' | 'WEBINAR'
-export type FormMode = 'STANDARD' | 'QUIZ' | 'ATTENDANCE'
-
-export type FormFieldType = 'text' | 'textarea' | 'radio' | 'select' | 'likert' | 'signature' | 'yes_no' | 'checkbox' | 'file'
-
 const CONDITIONAL_ROUTE_SUBMIT = '__SUBMIT__'
-
-interface BaseField {
-  id: string
-  name: string
-  label: string
-  type: FormFieldType
-  required?: boolean
-  isQuizQuestion?: boolean
-  copyFromFieldId?: string
-  copyFromLabel?: string
-}
-
-export interface TextField extends BaseField {
-  type: 'text' | 'textarea'
-  placeholder?: string | null
-  maxLength?: number
-  rows?: number
-}
-
-export interface RadioField extends BaseField {
-  type: 'radio' | 'likert'
-  options: string[]
-  isQuizQuestion?: boolean
-}
-
-export interface SelectField extends BaseField {
-  type: 'select'
-  options: string[]
-  isQuizQuestion?: boolean
-}
-
-export interface SignatureField extends BaseField {
-  type: 'signature'
-}
-
-export interface YesNoField extends BaseField {
-  type: 'yes_no'
-}
-
-export interface CheckboxField extends BaseField {
-  type: 'checkbox'
-  placeholder?: string | null
-}
-
-export type FileFieldPreset = 'images' | 'pdf' | 'images_and_pdf' | 'all'
-
-export interface FileField extends BaseField {
-  type: 'file'
-  maxSizeMB?: number
-  allowedPreset?: FileFieldPreset
-  maxFiles?: number
-}
-
-export type FormField = TextField | RadioField | SelectField | SignatureField | YesNoField | CheckboxField | FileField
-
-export interface FormPageDefinition {
-  id: string
-  fieldIds: string[]
-}
-
-interface FormConditionalRoute {
-  fieldId: string
-  optionLabel: string
-  nextPageId: string
-}
-
-export interface FormFieldCopyRule {
-  targetFieldId: string
-  sourceFieldId: string
-  checkboxLabel?: string
-}
-
-export interface FileFieldConfig {
-  fieldId: string
-  maxSizeMB?: number
-  allowedPreset?: FileFieldPreset
-  maxFiles?: number
-}
-
-export interface FormSettings {
-  workflow: FormWorkflow
-  uniqueFields?: string[]
-  legacyTarget?: 'attendance'
-  branching?: FormBranchingConfig
-  quiz?: QuizSettings
-  pages?: FormPageDefinition[]
-  conditionalRoutes?: FormConditionalRoute[]
-  copyRules?: FormFieldCopyRule[]
-  fileConfigs?: FileFieldConfig[]
-}
-
-export interface QuizSettings {
-  passingPercentage: number
-}
-
-export interface FormStepDefinition {
-  id: string
-  fieldNames: string[]
-}
-
-export interface FormBranchingConfig {
-  participantTypeFieldName: string
-  internalValue: string
-  externalValue: string
-  internalOnlyFieldNames: string[]
-  steps: FormStepDefinition[]
-}
-
-export interface PublicFormDefinition {
-  id: string
-  slug: string
-  title: string
-  description: string | null
-  successMessage: string | null
-  submitLabel: string
-  fields: FormField[]
-  settings: FormSettings
-}
-
-export interface AdminFormListItem {
-  id: string
-  slug: string
-  title: string
-  description: string | null
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-  mode: FormMode
-  submissionCount: number
-  quizSummary: {
-    totalQuizSubmissions: number
-    passedCount: number
-    failedCount: number
-    passRate: number | null
-    averageScorePercentage: number | null
-  } | null
-  updatedAt: string
-}
-
-export interface AdminEditableFieldOption {
-  label: string
-  isCorrect: boolean
-  points: number
-  nextPageId?: string
-}
-
-export interface AdminEditableField {
-  id: string
-  name: string
-  label: string
-  type: FormFieldType
-  required: boolean
-  placeholder: string
-  pageId: string
-  options: AdminEditableFieldOption[]
-  copyFromFieldId?: string
-  copyFromLabel?: string
-  maxSizeMB?: number
-  allowedPreset?: FileFieldPreset
-  maxFiles?: number
-}
-
-export interface AdminFormPage {
-  id: string
-}
-
-export interface AdminFormDetail {
-  id: string
-  slug: string
-  title: string
-  description: string | null
-  successMessage: string | null
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-  mode: FormMode
-  workflow: FormWorkflow
-  quizSettings: QuizSettings
-  pages: AdminFormPage[]
-  fields: AdminEditableField[]
-}
-
-export interface AdminSubmissionFileItem {
-  id: string
-  submissionId: string
-  fieldId: string | null
-  originalFilename: string
-  sanitizedFilename: string
-  mime: string
-  size: number
-  status: 'PENDING_UPLOAD' | 'QUEUED' | 'SYNCED' | 'FAILED' | 'ORPHANED'
-  origin: 'participant' | 'admin'
-  createdAt: string
-}
-
-export interface AdminFormSubmissionItem {
-  id: string
-  createdAt: string
-  answers: Record<string, string>
-  files?: AdminSubmissionFileItem[]
-  meta: {
-    participantType: 'internal' | 'external' | null
-    quiz: {
-      score: number
-      maxScore: number
-      correctAnswers: number
-      totalQuestions: number
-      passingScore: number
-      passed: boolean
-    } | null
-  }
-}
-
-export interface PublicSubmissionSummary {
-  submissionId: string
-  formTitle: string
-  participantType: 'internal' | 'external' | null
-  quiz: {
-    score: number
-    maxScore: number
-    correctAnswers: number
-    totalQuestions: number
-    passingScore: number
-    passed: boolean
-  } | null
-}
-
-export interface PublicSubmissionResult {
-  id: string
-  message: string
-}
 
 interface SubmissionJobSnapshotField {
   id: string
@@ -284,35 +144,6 @@ interface SubmissionJobRow {
   payloadJson: JsonValue
   pathJson: JsonValue | null
   attempts: number
-}
-
-export interface AdminFormSubmissionsResult {
-  form: Pick<AdminFormDetail, 'id' | 'slug' | 'title' | 'status'>
-  totalItems: number
-  hasParticipantType: boolean
-  hasQuiz: boolean
-  columns: Array<{
-    id: string
-    name: string
-    label: string
-    type: FormFieldType
-  }>
-  items: AdminFormSubmissionItem[]
-  filteredItems: number
-  page: number
-  pageSize: number
-  totalPages: number
-}
-export interface AdminSubmissionFilters {
-  participantType: 'all' | 'internal' | 'external'
-  quizStatus: 'all' | 'passed' | 'failed' | 'ungraded'
-  sortBy: 'newest' | 'oldest' | 'score-desc' | 'score-asc'
-  submissionIds?: string[]
-}
-
-export interface AdminSubmissionPagination {
-  page: number
-  pageSize: number
 }
 
 interface FormRow {
@@ -482,16 +313,6 @@ const attendanceFieldNameById: Record<string, string> = defaultAttendanceFields.
   acc[field.id] = field.name
   return acc
 }, {} as Record<string, string>)
-
-export class FormSubmissionError extends Error {
-  status: number
-
-  constructor(message: string, status: number) {
-    super(message)
-    this.name = 'FormSubmissionError'
-    this.status = status
-  }
-}
 
 import {
   filterNipInput,
@@ -1403,132 +1224,6 @@ function readSubmissionMeta(pathJson: JsonValue | null): AdminFormSubmissionItem
       passed: quiz.passed === true,
     },
   }
-}
-
-function getDefaultAdminSubmissionFilters(): AdminSubmissionFilters {
-  return {
-    participantType: 'all',
-    quizStatus: 'all',
-    sortBy: 'newest',
-  }
-}
-
-export function normalizeAdminSubmissionFilters(
-  filters?: Partial<AdminSubmissionFilters>
-): AdminSubmissionFilters {
-  const defaults = getDefaultAdminSubmissionFilters()
-
-  return {
-    participantType:
-      filters?.participantType === 'internal' || filters?.participantType === 'external'
-        ? filters.participantType
-        : defaults.participantType,
-    quizStatus:
-      filters?.quizStatus === 'passed'
-      || filters?.quizStatus === 'failed'
-      || filters?.quizStatus === 'ungraded'
-        ? filters.quizStatus
-        : defaults.quizStatus,
-    sortBy:
-      filters?.sortBy === 'oldest'
-      || filters?.sortBy === 'score-desc'
-      || filters?.sortBy === 'score-asc'
-        ? filters.sortBy
-        : defaults.sortBy,
-    submissionIds: filters?.submissionIds,
-  }
-}
-
-const DEFAULT_ADMIN_SUBMISSION_PAGE_SIZE = 20
-const MAX_ADMIN_SUBMISSION_PAGE_SIZE = 100
-
-export function normalizeAdminSubmissionPagination(
-  pagination?: Partial<AdminSubmissionPagination>,
-  maxPageSize = MAX_ADMIN_SUBMISSION_PAGE_SIZE
-): AdminSubmissionPagination {
-  const requestedPage = pagination?.page ?? 1
-  const requestedPageSize = pagination?.pageSize ?? DEFAULT_ADMIN_SUBMISSION_PAGE_SIZE
-  const page = Number.isFinite(requestedPage) && requestedPage > 0
-    ? Math.floor(requestedPage)
-    : 1
-  const pageSize = Number.isFinite(requestedPageSize) && requestedPageSize > 0
-    ? Math.min(Math.floor(requestedPageSize), maxPageSize)
-    : DEFAULT_ADMIN_SUBMISSION_PAGE_SIZE
-
-  return { page, pageSize }
-}
-
-function paginateAdminSubmissions(
-  items: AdminFormSubmissionItem[],
-  pagination?: Partial<AdminSubmissionPagination>,
-  maxPageSize = MAX_ADMIN_SUBMISSION_PAGE_SIZE
-) {
-  const normalizedPagination = normalizeAdminSubmissionPagination(pagination, maxPageSize)
-  const start = (normalizedPagination.page - 1) * normalizedPagination.pageSize
-  return items.slice(start, start + normalizedPagination.pageSize)
-}
-
-function getQuizScoreRatio(item: AdminFormSubmissionItem) {
-  const quiz = item.meta.quiz
-
-  if (!quiz || quiz.maxScore <= 0) {
-    return null
-  }
-
-  return quiz.score / quiz.maxScore
-}
-
-function applyAdminSubmissionFilters(
-  items: AdminFormSubmissionItem[],
-  filters?: Partial<AdminSubmissionFilters>
-) {
-  const normalizedFilters = normalizeAdminSubmissionFilters(filters)
-
-  return [...items]
-    .filter((item) => {
-      if (
-        normalizedFilters.participantType !== 'all'
-        && item.meta.participantType !== normalizedFilters.participantType
-      ) {
-        return false
-      }
-
-      if (normalizedFilters.quizStatus === 'passed' && item.meta.quiz?.passed !== true) {
-        return false
-      }
-
-      if (normalizedFilters.quizStatus === 'failed' && (!item.meta.quiz || item.meta.quiz.passed !== false)) {
-        return false
-      }
-
-      if (normalizedFilters.quizStatus === 'ungraded' && item.meta.quiz) {
-        return false
-      }
-
-      if (normalizedFilters.submissionIds && normalizedFilters.submissionIds.length > 0) {
-        if (!normalizedFilters.submissionIds.includes(item.id)) {
-          return false
-        }
-      }
-
-      return true
-    })
-    .sort((left, right) => {
-      if (normalizedFilters.sortBy === 'oldest') {
-        return new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
-      }
-
-      if (normalizedFilters.sortBy === 'score-desc') {
-        return (getQuizScoreRatio(right) ?? -1) - (getQuizScoreRatio(left) ?? -1)
-      }
-
-      if (normalizedFilters.sortBy === 'score-asc') {
-        return (getQuizScoreRatio(left) ?? Number.MAX_SAFE_INTEGER)
-          - (getQuizScoreRatio(right) ?? Number.MAX_SAFE_INTEGER)
-      }
-
-      return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
-    })
 }
 
 async function seedAttendanceTemplateIfNeeded() {
@@ -3717,28 +3412,6 @@ export async function deleteAdminFormSubmission(formId: string, submissionId: st
   return { success: true }
 }
 
-function isDataImage(value: string) {
-  return /^data:image\/(png|jpeg|jpg);base64,/i.test(value)
-}
-
-function getExcelImageExtension(value: string): 'png' | 'jpeg' {
-  return /^data:image\/(jpeg|jpg);base64,/i.test(value) ? 'jpeg' : 'png'
-}
-
-function getDataImageBase64(value: string) {
-  return value.replace(/^data:image\/(png|jpeg|jpg);base64,/i, '')
-}
-
-export function escapeExcelFormula(value: string): string {
-  if (!value) return ''
-  const trimmed = value.trim()
-  const formulaTrigger = /^[=+\-@\t\r\n]/
-  if (formulaTrigger.test(value) || formulaTrigger.test(trimmed)) {
-    return `'${value}`
-  }
-  return value
-}
-
 export async function exportAdminFormSubmissionsWorkbook(
   id: string,
   filters?: Partial<AdminSubmissionFilters>,
@@ -3758,173 +3431,8 @@ export async function exportAdminFormSubmissionsWorkbook(
     throw new FormSubmissionError('Form tidak ditemukan', 404)
   }
 
-
-
-  const exportableColumns = data.columns.filter((column) => column.name !== 'participantType')
-  const hasParticipantType = data.hasParticipantType
-  const hasQuiz = data.hasQuiz
-  const metaHeaders = [
-    ...(hasParticipantType ? ['Tipe Peserta'] : []),
-    ...(hasQuiz ? ['Skor Quiz', 'Jawaban Benar', 'Total Soal', 'Status Quiz'] : []),
-  ]
-  const headersWithMeta = [
-    'Waktu Submit',
-    ...metaHeaders,
-    ...exportableColumns.map((column) => escapeExcelFormula(column.label)),
-  ]
-  const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'Form'
-  workbook.created = new Date()
-
-  const sheet = workbook.addWorksheet('Kiriman')
-  sheet.columns = headersWithMeta.map((header) => ({
-    header,
-    key: header,
-    width: header.toLowerCase().includes('tanda tangan') ? 24 : 26,
-  }))
-
-  const headerRow = sheet.getRow(1)
-  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-  headerRow.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: 'FF1A365D' },
-  }
-  headerRow.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
-  headerRow.height = 28
-
-  data.items.forEach((item) => {
-    const rowValues = [
-      new Date(item.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
-      ...(hasParticipantType ? [item.meta.participantType ?? '-'] : []),
-      ...(hasQuiz
-        ? [
-            item.meta.quiz ? `${item.meta.quiz.score}/${item.meta.quiz.maxScore}` : '-',
-            item.meta.quiz ? String(item.meta.quiz.correctAnswers) : '-',
-            item.meta.quiz ? String(item.meta.quiz.totalQuestions) : '-',
-            item.meta.quiz ? (item.meta.quiz.passed ? 'Lulus' : 'Belum lulus') : '-',
-          ]
-        : []),
-      ...exportableColumns.map((column) => {
-        if (column.type === 'signature') return ''
-        const raw = item.answers[column.name] ?? ''
-        if (column.type === 'checkbox') {
-          const lower = raw.trim().toLowerCase()
-          const isApproved = raw === 'true' || raw === '1' || lower === 'setuju' || lower === 'ya'
-          return isApproved ? 'Disetujui' : (raw.trim().length > 0 ? escapeExcelFormula(raw) : '-')
-        }
-        if (column.type === 'file') {
-          const fileId = raw.trim()
-          if (!fileId) return '-'
-          const matchingFile = (item.files ?? []).find((f) => f.id === fileId || f.fieldId === column.id)
-          const fileName = matchingFile ? matchingFile.originalFilename : fileId
-          return `${escapeExcelFormula(fileName)} (URL: /api/files/${encodeURIComponent(fileId)})`
-        }
-        return escapeExcelFormula(raw)
-      }),
-    ]
-    const row = sheet.addRow(rowValues)
-    row.height = exportableColumns.some((column) => column.type === 'signature' && isDataImage(item.answers[column.name] ?? '')) ? 76 : 32
-
-    exportableColumns.forEach((column, index) => {
-      const value = item.answers[column.name] ?? ''
-      const cellIndex = 1 + metaHeaders.length + index + 1
-
-      if (column.type === 'file') {
-        const fileId = value.trim()
-        if (fileId) {
-          const matchingFile = (item.files ?? []).find((f) => f.id === fileId || f.fieldId === column.id)
-          const fileName = matchingFile ? matchingFile.originalFilename : fileId
-          const cell = row.getCell(cellIndex)
-          cell.value = {
-            text: `${escapeExcelFormula(fileName)} (URL: /api/files/${encodeURIComponent(fileId)})`,
-            hyperlink: `/api/files/${encodeURIComponent(fileId)}`,
-          }
-        }
-        return
-      }
-
-      if (column.type !== 'signature' || !isDataImage(value)) {
-        return
-      }
-
-      try {
-        const imageId = workbook.addImage({
-          base64: getDataImageBase64(value),
-          extension: getExcelImageExtension(value),
-        })
-        const columnIndex = 1 + metaHeaders.length + index
-        sheet.addImage(imageId, {
-          tl: { col: columnIndex, row: row.number - 1 },
-          ext: { width: 170, height: 64 },
-        })
-      } catch {
-        row.getCell(cellIndex).value = 'Tanda tangan tidak dapat dirender'
-      }
-    })
-  })
-
-  sheet.eachRow((row) => {
-    row.eachCell((cell) => {
-      cell.border = {
-        top: { style: 'thin' },
-        left: { style: 'thin' },
-        bottom: { style: 'thin' },
-        right: { style: 'thin' },
-      }
-      cell.alignment = { vertical: 'middle', wrapText: true }
-    })
-  })
-
   const fileSlug = slugify(data.form.slug || data.form.title) || 'form-submissions'
-  const suffix = data.totalPages > 1 ? `-part-${data.page}` : ''
-
-  return {
-    filename: `${fileSlug}-${new Date().toISOString().slice(0, 10)}${suffix}.xlsx`,
-    workbook,
-  }
-}
-
-export interface FormAnalyticsOptions {
-  range?: string | null
-  participantType?: string | null
-  search?: string | null
-}
-
-export interface FormAnalyticsResult {
-  form: {
-    id: string
-    slug: string
-    title: string
-    status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
-  }
-  totalItems: number
-  filteredItems: number
-  hasParticipantType: boolean
-  hasQuiz: boolean
-  columns: SubmissionColumn[]
-  kpis: {
-    totalResponses: number
-    totalItems: number
-    averageQuizScore: string | null
-    quizPassRate: string | null
-    latestResponseTime: string
-  }
-  dailyVolume: Array<{
-    day: string
-    count: number
-    heightPercent: number
-    formattedDay: string
-  }>
-  questionDistributions: Array<{
-    column: SubmissionColumn
-    totalAnswered: number
-    options: Array<{
-      label: string
-      count: number
-      percentage: number
-    }>
-  }>
+  return buildAdminFormSubmissionsWorkbook(data, fileSlug)
 }
 
 export async function getFormAnalytics(
