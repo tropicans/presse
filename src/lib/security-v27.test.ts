@@ -35,7 +35,8 @@ describe('Milestone v2.7 — Deep Security Debt Reproducing Tests (RED before fi
 
     const formsSrc = read('src/lib/forms.ts')
     expect(formsSrc).toContain('verifyFilesEligibleForSubmission')
-    expect(formsSrc).toMatch(/FILE_UUID_PATTERN|isUuid/)
+    const validationSrc = read('src/lib/form-submission-validation.ts')
+    expect(validationSrc).toMatch(/FILE_UUID_PATTERN|isUuid/)
   })
 
   it('DEBT-03: makes /admin/invite POST-only (no DB mutation during GET render)', () => {
