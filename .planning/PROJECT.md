@@ -7,15 +7,16 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
-Milestone **v2.7 Deep Security Debt Remediation** in progress (Phases 71-74).
+Milestone **v2.8 Form Builder P0 UX Quick Wins** in progress (Phases 75-78).
+Milestone **v2.7 Deep Security Debt Remediation** shipped (2026-12-30, commit `11802ba`, rate-limit/k6 `4c8824d`, quick ops/CSP/Redis/forms split `9cabcc9`..`42c8402`).
 Milestone **v2.6 Comprehensive Security Hardening** shipped (2026-12-30, commit `5fd5c13`, ops cleanup `21e8d5a`).
 Milestone **v2.5 UX Audit Remediation & Interaction Polish** shipped (2026-12-30, commit `d0cc229`).
 Milestone **v2.4 Editorial Monochrome Unification & antislop-ui Remediation** shipped (2026-12-30, commit `7a2b809`).
 Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
-Phases 1-70 completed across milestones v1.1 - v2.6.
+Phases 1-74 completed across milestones v1.1 - v2.7.
 
 ## Next Milestone Goals
-Complete Milestone v2.7: streaming upload byte-limit wrapper, cross-form `submission_files.form_id` binding + pre-commit eligibility check, `POST`-only invite claim, explicit `Origin`/`Sec-Fetch-Site` CSRF guard, and MinIO root/service-account credential separation.
+Complete Milestone v2.8 (P0 UX quick wins in `AdminFormEditor.tsx`): eliminate auto-save focus loss & premature validation errors, apply progressive disclosure on field cards (branching, quiz key, copy-from), add contextual bottom `+ Tambah Pertanyaan` insertion with auto-scroll/auto-focus, confirm destructive `Gabungkan ke 1 Langkah`, and add Undo toast for field deletion.
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>

@@ -1,14 +1,13 @@
 ---
 gsd_state_version: "1.0"
-milestone: v2.7
-milestone_name: Deep Security Debt Remediation
-current_phase: 74
+milestone: v2.8
+milestone_name: Form Builder P0 UX Quick Wins
+current_phase: 78
 current_phase_name: Completed
 status: completed
-last_updated: "2026-12-31T02:14:04.444Z"
+last_updated: "2026-12-31T09:21:00+07:00"
 last_activity: 2026-12-31
-last_activity_desc: "Completed quick task 261231-b1j: pin pgsty/silo digest and clean docker-compose security TODOs"
-state_head: 5ddc3b79cc32de6af22960eb879cbb735772bcde
+last_activity_desc: "Completed Milestone v2.8: Form Builder P0 UX Quick Wins"
 progress:
   total_phases: 4
   completed_phases: 4
@@ -17,20 +16,20 @@ progress:
   percent: 100
 ---
 
-# Project State: Form — Deep Security Debt Remediation
+# Project State: Form — Form Builder P0 UX Quick Wins
 
 ## Current Position
 
-Phase: 74 (Completed)
-Status: Milestone v2.7 completed & verified live on http://127.0.0.1:3456
-Last activity: 2026-12-31 - Completed quick task 261231-cqo: extract admin CRUD submissions and analytics from forms.ts
+Phase: 78 (Completed)
+Status: Milestone v2.8 completed & verified on http://127.0.0.1:3456
+Last activity: 2026-12-31 — Completed Milestone v2.8 (Form Builder P0 UX Quick Wins)
 
 ## Phases Summary
 
-- [x] Phase 71: Reproducing Tests First (`DEBT-01..05`)
-- [x] Phase 72: Streaming Multipart Cap & Cross-Form File Binding (`DEBT-01`, `DEBT-02`)
-- [x] Phase 73: `POST`-Only Invite Claim & Explicit CSRF `Origin` Guard (`DEBT-03`, `DEBT-04`)
-- [x] Phase 74: MinIO Root Env Separation, Validation, Rebuild & Live Verification (`DEBT-05`)
+- [x] Phase 75: Reproducing Tests First — RED Phase (`EDIT-01..04`)
+- [x] Phase 76: Auto-Save Guard & Stable Field Keys (`EDIT-01`)
+- [x] Phase 77: Progressive Disclosure on Field Cards (`EDIT-02`)
+- [x] Phase 78: Contextual Add, Auto-Focus/Scroll, Merge Confirmation & Undo Toast (`EDIT-03`, `EDIT-04`), Validation, Rebuild & Live Verification
 
 ### Quick Tasks Completed
 

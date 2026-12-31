@@ -4,6 +4,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FormDescription from '@/components/FormDescription'
+import {
+  buildSyncedFieldKeyMap,
+  canAutoSaveForm,
+  countActiveConditionalRoutes,
+  restoreDeletedField,
+  type DeletedFieldUndoState,
+} from '@/lib/admin-form-editor-utils'
 import { getAdminFormStatusLabel } from '@/lib/admin-display'
 import {
   getAdminPreviewStorageKey,
@@ -168,7 +175,49 @@ export default function AdminFormEditor({ formId }: Props) {
   const [autoNewStepOnAdd, setAutoNewStepOnAdd] = useState(false)
   const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
   const [pendingNavigationHref, setPendingNavigationHref] = useState<string | null>(null)
+  const [pendingMergeConfirm, setPendingMergeConfirm] = useState<number | null>(null)
+  const [deletedFieldUndo, setDeletedFieldUndo] = useState<DeletedFieldUndoState | null>(null)
+  const [expandedAdvancedFieldIds, setExpandedAdvancedFieldIds] = useState<Set<string>>(new Set())
+  const [expandedRouteKeys, setExpandedRouteKeys] = useState<Set<string>>(new Set())
+  const [pendingFocusFieldId, setPendingFocusFieldId] = useState<string | null>(null)
+  const [fieldKeyMap, setFieldKeyMap] = useState<Map<string, string>>(() => new Map())
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const labelInputRefs = useRef<Map<string, HTMLInputElement | HTMLTextAreaElement>>(new Map())
+  const latestSnapshotRef = useRef<string | null>(null)
+  const undoTimerRef = useRef<number | null>(null)
+
+  const getFieldReactKey = (fieldId: string) => fieldKeyMap.get(fieldId) ?? fieldId
+
+  const syncFieldKeysAfterSave = (
+    submittedFields: ReadonlyArray<{ id: string }>,
+    persistedFields: ReadonlyArray<{ id: string }>,
+  ) => {
+    setFieldKeyMap((prev) => buildSyncedFieldKeyMap(prev, submittedFields, persistedFields))
+  }
+
+  const toggleAdvancedField = (reactKey: string) => {
+    setExpandedAdvancedFieldIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(reactKey)) {
+        next.delete(reactKey)
+      } else {
+        next.add(reactKey)
+      }
+      return next
+    })
+  }
+
+  const toggleRouteControl = (routeKey: string) => {
+    setExpandedRouteKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(routeKey)) {
+        next.delete(routeKey)
+      } else {
+        next.add(routeKey)
+      }
+      return next
+    })
+  }
 
   const handleInsertDescriptionFormatting = (format: 'bold' | 'list' | 'ordered') => {
     const textarea = descriptionTextareaRef.current
@@ -247,6 +296,7 @@ export default function AdminFormEditor({ formId }: Props) {
       }
 
       setForm(json.data)
+      setFieldKeyMap(new Map(json.data.fields.map((field: EditableField) => [field.id, field.id])))
       setLastSavedSnapshot(createFormSnapshot(json.data))
       setActiveStepTab(json.data.pages[0]?.id ?? 'all')
     } catch {
@@ -314,15 +364,46 @@ export default function AdminFormEditor({ formId }: Props) {
   }, [isDirty])
 
   useEffect(() => {
-    if (!pendingNavigationHref) return
+    latestSnapshotRef.current = form ? createFormSnapshot(form) : null
+  }, [form])
+
+  useEffect(() => {
+    if (!pendingFocusFieldId || !form) return
+    const cardEl = document.getElementById(`field-card-${pendingFocusFieldId}`)
+    const inputEl = labelInputRefs.current.get(pendingFocusFieldId)
+    if (!cardEl && !inputEl) return
+
+    const timer = window.setTimeout(() => {
+      cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      inputEl?.focus()
+      setPendingFocusFieldId(null)
+    }, 60)
+
+    return () => window.clearTimeout(timer)
+  }, [pendingFocusFieldId, form])
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!pendingNavigationHref && pendingMergeConfirm === null) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setPendingNavigationHref(null)
+        if (pendingMergeConfirm !== null) {
+          setPendingMergeConfirm(null)
+        } else {
+          setPendingNavigationHref(null)
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [pendingNavigationHref])
+  }, [pendingNavigationHref, pendingMergeConfirm])
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (isDirty) {
@@ -396,6 +477,14 @@ export default function AdminFormEditor({ formId }: Props) {
   }
 
   const removeField = (fieldId: string) => {
+    if (!form || form.fields.length <= 1) return
+
+    const index = form.fields.findIndex((field) => field.id === fieldId)
+    if (index === -1) return
+
+    const removedField = form.fields[index]
+    const wasCollapsed = collapsedFieldIds.has(fieldId)
+
     setForm((current) => {
       if (!current) return current
       if (current.fields.length <= 1) return current
@@ -410,6 +499,42 @@ export default function AdminFormEditor({ formId }: Props) {
       next.delete(fieldId)
       return next
     })
+
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current)
+    }
+    setDeletedFieldUndo({ field: removedField, index, wasCollapsed })
+    undoTimerRef.current = window.setTimeout(() => {
+      setDeletedFieldUndo(null)
+      undoTimerRef.current = null
+    }, 5000)
+  }
+
+  const handleUndoDeleteField = () => {
+    if (!deletedFieldUndo) return
+    const undo = deletedFieldUndo
+
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current)
+      undoTimerRef.current = null
+    }
+    setDeletedFieldUndo(null)
+
+    setForm((current) => {
+      if (!current) return current
+      return {
+        ...current,
+        fields: restoreDeletedField(current.fields, current.pages, undo),
+      }
+    })
+
+    if (undo.wasCollapsed) {
+      setCollapsedFieldIds((prev) => {
+        const next = new Set(prev)
+        next.add(undo.field.id)
+        return next
+      })
+    }
   }
 
   const toggleFieldCollapse = (fieldId: string) => {
@@ -533,7 +658,7 @@ export default function AdminFormEditor({ formId }: Props) {
     setMessage('Berhasil memecah setiap pertanyaan menjadi 1 langkah tersendiri.')
   }
 
-  const combineAllToOneStep = () => {
+  const executeCombineAllToOneStep = () => {
     setForm((current) => {
       if (!current || current.pages.length <= 1) return current
 
@@ -555,11 +680,24 @@ export default function AdminFormEditor({ formId }: Props) {
         fields: nextFields,
       }
     })
+    setExpandedRouteKeys(new Set())
     setActiveStepTab('all')
+    setPendingMergeConfirm(null)
     setMessage('Semua pertanyaan berhasil digabungkan ke dalam 1 langkah.')
   }
 
+  const combineAllToOneStep = () => {
+    if (!form || form.pages.length <= 1) return
+    const activeRouteCount = countActiveConditionalRoutes(form.fields)
+    if (activeRouteCount > 0) {
+      setPendingMergeConfirm(activeRouteCount)
+      return
+    }
+    executeCombineAllToOneStep()
+  }
+
   const addField = (type: EditableField['type']) => {
+    let createdFieldId: string | null = null
     setForm((current) => {
       if (!current) return current
 
@@ -578,6 +716,7 @@ export default function AdminFormEditor({ formId }: Props) {
       }
 
       const newField = createField(type, targetPageId)
+      createdFieldId = newField.id
       setCollapsedFieldIds((prev) => {
         const next = new Set(prev)
         next.delete(newField.id)
@@ -604,6 +743,9 @@ export default function AdminFormEditor({ formId }: Props) {
 
     if (autoNewStepOnAdd) {
       setActiveStepTab('all')
+    }
+    if (createdFieldId) {
+      setPendingFocusFieldId(createdFieldId)
     }
   }
 
@@ -865,6 +1007,8 @@ export default function AdminFormEditor({ formId }: Props) {
       return
     }
 
+    const submittedSnapshot = createFormSnapshot(form)
+    const submittedFields = form.fields.map((field) => ({ id: field.id }))
     setSaving(true)
     setMessage(null)
     setError(null)
@@ -905,8 +1049,39 @@ export default function AdminFormEditor({ formId }: Props) {
         return
       }
 
-      setForm(json.data)
-      setLastSavedSnapshot(createFormSnapshot(json.data))
+      const persistedForm = json.data as AdminFormDetail
+      syncFieldKeysAfterSave(submittedFields, persistedForm.fields)
+      setLastSavedSnapshot(createFormSnapshot(persistedForm))
+
+      if (latestSnapshotRef.current === submittedSnapshot) {
+        setForm(persistedForm)
+      } else {
+        // Preserve newer keystrokes typed while auto-save was in flight; only remap new-* IDs to persisted IDs
+        const idRemap = new Map<string, string>()
+        if (submittedFields.length === persistedForm.fields.length) {
+          submittedFields.forEach((submitted, idx) => {
+            const persistedId = persistedForm.fields[idx].id
+            if (submitted.id !== persistedId) {
+              idRemap.set(submitted.id, persistedId)
+            }
+          })
+        }
+        if (idRemap.size > 0) {
+          setForm((current) => {
+            if (!current) return current
+            return {
+              ...current,
+              fields: current.fields.map((field) => ({
+                ...field,
+                id: idRemap.get(field.id) ?? field.id,
+                copyFromFieldId: field.copyFromFieldId
+                  ? (idRemap.get(field.copyFromFieldId) ?? field.copyFromFieldId)
+                  : field.copyFromFieldId,
+              })),
+            }
+          })
+        }
+      }
       setMessage('Form berhasil diperbarui')
     } catch {
       setError('Gagal menyimpan perubahan')
@@ -932,9 +1107,8 @@ export default function AdminFormEditor({ formId }: Props) {
   useEffect(() => {
     if (!isDirty || saving || !form) return
 
-    // Don't auto-save if there's an empty step (to avoid showing annoying validation errors during active editing)
-    const hasEmptyStep = form.pages.some((page) => getStepFieldCount(page.id) === 0)
-    if (hasEmptyStep) return
+    // Skip auto-save until title, steps, labels, and choice options are valid
+    if (!canAutoSaveForm(form)) return
 
     const timer = setTimeout(() => {
       void handleSave()
@@ -1058,7 +1232,9 @@ export default function AdminFormEditor({ formId }: Props) {
               <strong>{saving ? 'Menyimpan perubahan...' : isDirty ? 'Perubahan belum disimpan' : 'Semua perubahan tersimpan'}</strong>
               <span>
                 {isDirty
-                  ? 'Simpan perubahan agar formulir publik ikut diperbarui.'
+                  ? canAutoSaveForm(form)
+                    ? 'Auto-save aktif. Simpan manual untuk memperbarui segera.'
+                    : 'Lengkapi judul, label pertanyaan, dan opsi agar auto-save aktif.'
                   : 'Versi editor dan database tersinkronisasi.'}
               </span>
             </div>
@@ -1552,8 +1728,10 @@ export default function AdminFormEditor({ formId }: Props) {
               visibleFields.map((field) => {
                 const globalIndex = form.fields.findIndex((f) => f.id === field.id)
                 const isCollapsed = collapsedFieldIds.has(field.id)
+                const fieldReactKey = getFieldReactKey(field.id)
+                const isAdvancedExpanded = Boolean(field.copyFromFieldId) || expandedAdvancedFieldIds.has(fieldReactKey)
                 return (
-                <div key={field.id} id={`field-card-${field.id}`} className={`admin-builder-card ${isCollapsed ? 'collapsed' : ''} ${highlightedFieldId === field.id ? 'admin-builder-card-highlight' : ''}`}>
+                <div key={fieldReactKey} id={`field-card-${field.id}`} className={`admin-builder-card ${isCollapsed ? 'collapsed' : ''} ${highlightedFieldId === field.id ? 'admin-builder-card-highlight' : ''}`}>
                   <div
                     className="admin-builder-card-head clickable"
                     onClick={() => toggleFieldCollapse(field.id)}
@@ -1662,6 +1840,13 @@ export default function AdminFormEditor({ formId }: Props) {
                         <span>{field.type === 'checkbox' ? 'Pernyataan Persetujuan / Disclaimer' : 'Label Pertanyaan'}</span>
                         {field.type === 'checkbox' ? (
                           <textarea
+                            ref={(el) => {
+                              if (el) {
+                                labelInputRefs.current.set(field.id, el)
+                              } else {
+                                labelInputRefs.current.delete(field.id)
+                              }
+                            }}
                             value={field.label}
                             onChange={(e) => updateField(field.id, { label: e.target.value })}
                             className="admin-builder-input"
@@ -1671,6 +1856,13 @@ export default function AdminFormEditor({ formId }: Props) {
                           />
                         ) : (
                           <input
+                            ref={(el) => {
+                              if (el) {
+                                labelInputRefs.current.set(field.id, el)
+                              } else {
+                                labelInputRefs.current.delete(field.id)
+                              }
+                            }}
                             value={field.label}
                             onChange={(e) => updateField(field.id, { label: e.target.value })}
                             className="admin-builder-input"
@@ -1736,47 +1928,60 @@ export default function AdminFormEditor({ formId }: Props) {
                         className="admin-builder-input"
                       />
                     </label>
-                    <div className="admin-builder-field">
-                      <label>
-                        <span>Salin dari Pertanyaan Lain (Opsional)</span>
-                        <p className="admin-builder-option-helper">
-                          Responden akan melihat kotak centang &quot;Sama dengan...&quot; untuk mengisi otomatis nilai dari pertanyaan yang dipilih.
-                        </p>
-                        <select
-                          value={field.copyFromFieldId ?? ''}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            updateField(field.id, {
-                              copyFromFieldId: val || undefined,
-                            })
-                          }}
-                          className="admin-builder-select"
-                        >
-                          <option value="">-- Tidak ada (diisi manual) --</option>
-                          {form.fields
-                            .filter((other) => other.id !== field.id)
-                            .map((other, otherIdx) => (
-                              <option key={other.id} value={other.id}>
-                                {other.label.trim() ? other.label : `Pertanyaan ${otherIdx + 1}`} ({fieldTypeLabels[other.type] || other.type})
-                              </option>
-                            ))}
-                        </select>
-                      </label>
-                      {field.copyFromFieldId && (
-                        <label style={{ marginTop: '0.5rem', display: 'block' }}>
-                          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                            Label Checkbox Kustom (Opsional)
-                          </span>
-                          <input
-                            value={field.copyFromLabel ?? ''}
-                            placeholder={(() => {
-                              const src = form.fields.find((f) => f.id === field.copyFromFieldId)
-                              return src?.label ? `Sama dengan ${src.label}` : 'Sama dengan pertanyaan sebelumnya'
-                            })()}
-                            onChange={(e) => updateField(field.id, { copyFromLabel: e.target.value })}
-                            className="admin-builder-input"
-                          />
-                        </label>
+                    <div className="admin-builder-advanced-wrap">
+                      <button
+                        type="button"
+                        className="admin-builder-disclosure-btn"
+                        aria-expanded={isAdvancedExpanded}
+                        onClick={() => toggleAdvancedField(fieldReactKey)}
+                      >
+                        {isAdvancedExpanded ? '▾ Sembunyikan opsi lanjutan' : '▸ Opsi lanjutan'}
+                        {field.copyFromFieldId ? ' (Salin aktif)' : ''}
+                      </button>
+                      {isAdvancedExpanded && (
+                        <div className="admin-builder-field admin-builder-advanced-panel">
+                          <label>
+                            <span>Salin dari Pertanyaan Lain (Opsional)</span>
+                            <p className="admin-builder-option-helper">
+                              Responden akan melihat kotak centang &quot;Sama dengan...&quot; untuk mengisi otomatis nilai dari pertanyaan yang dipilih.
+                            </p>
+                            <select
+                              value={field.copyFromFieldId ?? ''}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                updateField(field.id, {
+                                  copyFromFieldId: val || undefined,
+                                })
+                              }}
+                              className="admin-builder-select"
+                            >
+                              <option value="">-- Tidak ada (diisi manual) --</option>
+                              {form.fields
+                                .filter((other) => other.id !== field.id)
+                                .map((other, otherIdx) => (
+                                  <option key={other.id} value={other.id}>
+                                    {other.label.trim() ? other.label : `Pertanyaan ${otherIdx + 1}`} ({fieldTypeLabels[other.type] || other.type})
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                          {field.copyFromFieldId && (
+                            <label style={{ marginTop: '0.5rem', display: 'block' }}>
+                              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                                Label Checkbox Kustom (Opsional)
+                              </span>
+                              <input
+                                value={field.copyFromLabel ?? ''}
+                                placeholder={(() => {
+                                  const src = form.fields.find((f) => f.id === field.copyFromFieldId)
+                                  return src?.label ? `Sama dengan ${src.label}` : 'Sama dengan pertanyaan sebelumnya'
+                                })()}
+                                onChange={(e) => updateField(field.id, { copyFromLabel: e.target.value })}
+                                className="admin-builder-input"
+                              />
+                            </label>
+                          )}
+                        </div>
                       )}
                     </div>
                   </>
@@ -1807,8 +2012,12 @@ export default function AdminFormEditor({ formId }: Props) {
                               ? `Setelah dipilih, lanjut otomatis ke ${getStepLabel(branchTargetPages[0].id)}.`
                             : 'Opsi ini berada di langkah terakhir, jadi alurnya akan lanjut ke submit form.'
 
+                        const optionRouteKey = `${fieldReactKey}:${optionIndex}`
+                        const canConfigureRoute = (field.type === 'radio' || field.type === 'select') && form.pages.length > 1
+                        const showRouteControl = canConfigureRoute && (Boolean(nextPageId) || expandedRouteKeys.has(optionRouteKey))
+
                         return (
-                          <div key={`${field.id}-option-${optionIndex}`} className="admin-builder-option-card">
+                          <div key={`${fieldReactKey}-option-${optionIndex}`} className="admin-builder-option-card">
                             <div className="admin-builder-option-row">
                               <input
                                 value={option.label}
@@ -1818,7 +2027,7 @@ export default function AdminFormEditor({ formId }: Props) {
                                 />
                               {(field.type === 'radio' || field.type === 'select' || field.type === 'likert') && (
                                 <>
-                                  {field.type === 'radio' && (
+                                  {usesQuizScoring && field.type === 'radio' && (
                                     <label className="admin-builder-inline-checkbox">
                                       <input
                                         type="checkbox"
@@ -1827,6 +2036,16 @@ export default function AdminFormEditor({ formId }: Props) {
                                       />
                                       Benar
                                     </label>
+                                  )}
+                                  {canConfigureRoute && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleRouteControl(optionRouteKey)}
+                                      className="admin-builder-disclosure-btn"
+                                      aria-expanded={showRouteControl}
+                                    >
+                                      {showRouteControl ? 'Tutup alur' : (nextPageId ? 'Alur aktif' : 'Alur lompat')}
+                                    </button>
                                   )}
                                   <button
                                     type="button"
@@ -1840,15 +2059,15 @@ export default function AdminFormEditor({ formId }: Props) {
                                 </>
                               )}
                             </div>
-                            {(field.type === 'radio' || field.type === 'select') && (
+                            {showRouteControl && (
                               <div className="admin-builder-option-route">
                                 <label className="admin-builder-field">
                                   <span>Navigasi Setelah Opsi Ini Dipilih</span>
                                   <select
                                     value={nextPageId}
                                     onChange={(e) => updateOption(field.id, optionIndex, { nextPageId: e.target.value })}
-                                  className="admin-builder-select"
-                                >
+                                    className="admin-builder-select"
+                                  >
                                     <option value="">{branchTargetPages.length > 0 ? 'Lanjut ke langkah berikutnya' : 'Ikuti alur default'}</option>
                                     <option value={CONDITIONAL_ROUTE_SUBMIT}>Submit form</option>
                                     {branchTargetPages.map((page) => (
@@ -2017,9 +2236,82 @@ export default function AdminFormEditor({ formId }: Props) {
         )
           }))}
             </div>
+            <div className="admin-builder-toolbar admin-builder-toolbar-bottom" aria-label="Tambah pertanyaan di bawah daftar">
+              <div className="admin-builder-toolbar-bottom-head">
+                <span className="admin-builder-toolbar-target-pill">
+                  {autoNewStepOnAdd
+                    ? 'Tambah pertanyaan sebagai langkah baru'
+                    : activeStepTab === 'all'
+                      ? `Tambah ke: ${getStepLabel(form.pages[form.pages.length - 1]?.id ?? '')}`
+                      : `Tambah ke: ${getStepLabel(activeStepTab)}`}
+                </span>
+              </div>
+              {fieldTypeOptions.map((type) => (
+                <button
+                  key={`bottom-${type}`}
+                  type="button"
+                  onClick={() => addField(type)}
+                  className="admin-secondary-btn admin-builder-add-btn"
+                >
+                  + {fieldTypeLabels[type]}
+                </button>
+              ))}
+            </div>
           </section>
         </div>
       </main>
+
+      {deletedFieldUndo && (
+        <div className="admin-undo-toast" role="status" aria-live="polite">
+          <span>
+            Pertanyaan &quot;{deletedFieldUndo.field.label || deletedFieldUndo.field.name || 'tanpa label'}&quot; dihapus.
+          </span>
+          <button
+            type="button"
+            className="admin-undo-toast-btn"
+            onClick={handleUndoDeleteField}
+          >
+            Urungkan
+          </button>
+        </div>
+      )}
+
+      {pendingMergeConfirm !== null && (
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPendingMergeConfirm(null)
+            }
+          }}
+        >
+          <div className="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="merge-steps-modal-title">
+            <div className="admin-modal-head">
+              <h3 id="merge-steps-modal-title">Gabungkan Langkah?</h3>
+              <p>
+                Terdapat {pendingMergeConfirm} aturan lompat langkah (branching) aktif yang akan dihapus jika seluruh pertanyaan digabungkan ke 1 langkah.
+              </p>
+            </div>
+            <div className="admin-modal-actions">
+              <button
+                type="button"
+                className="admin-link-btn"
+                onClick={() => setPendingMergeConfirm(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="admin-delete-confirm-btn"
+                onClick={executeCombineAllToOneStep}
+              >
+                Ya, Gabungkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pendingNavigationHref && (
         <div

@@ -11182,3 +11182,88 @@ html[data-theme='dark'] .users-btn-danger-solid {
 .preview-overline-tight {
   margin: 0;
 }
+
+/* v2.8 Form Builder P0 UX Quick Wins (Editorial Monochrome) */
+.admin-builder-disclosure-btn {
+  appearance: none;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.admin-builder-disclosure-btn:hover,
+.admin-builder-disclosure-btn:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--border-strong, var(--text-primary));
+  background: var(--bg-canvas);
+}
+
+.admin-builder-advanced-wrap {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.admin-builder-advanced-panel {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+
+.admin-builder-toolbar-bottom {
+  margin-top: 16px;
+  margin-bottom: 0;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-default);
+}
+
+.admin-builder-toolbar-bottom-head {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.admin-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(92vw, 520px);
+  padding: 12px 16px;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+
+.admin-undo-toast-btn {
+  appearance: none;
+  border: 1px solid var(--bg-surface);
+  background: transparent;
+  color: var(--bg-surface);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-undo-toast-btn:hover,
+.admin-undo-toast-btn:focus-visible {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
