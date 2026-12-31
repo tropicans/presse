@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { Inter, JetBrains_Mono, Playfair_Display, Source_Serif_4 } from 'next/font/google'
 import './globals.css'
 import Providers from '@/components/Providers'
@@ -74,15 +75,21 @@ const themeScript = `(() => {
   } catch {}
 })()`
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined
+
   return (
     <html lang="id" className={fontVariables} suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: themeScript }}
+        />
         <Providers>{children}</Providers>
         <ThemeToggle />
       </body>
