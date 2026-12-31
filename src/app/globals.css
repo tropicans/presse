@@ -11267,3 +11267,178 @@ html[data-theme='dark'] .users-btn-danger-solid {
   background: var(--bg-surface);
   color: var(--text-primary);
 }
+
+/* v2.9 Form Builder P1 — Templates & 3-Tab Editor (Editorial Monochrome) */
+.admin-template-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-template-picker-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.admin-template-card {
+  appearance: none;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.admin-template-card:hover:not(:disabled),
+.admin-template-card:focus-visible:not(:disabled) {
+  border-color: var(--text-primary);
+  background: var(--bg-surface-subtle);
+}
+
+.admin-template-card.selected {
+  border-color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--text-primary);
+  background: var(--bg-surface-subtle);
+}
+
+.admin-template-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-template-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-template-card-head strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-template-card-meta {
+  font-size: 0.72rem;
+  font-family: var(--font-family-mono);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.admin-template-card small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.editorial-editor-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-default);
+  margin: 16px 0 20px;
+  overflow-x: auto;
+}
+
+.editorial-editor-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.editorial-editor-tab:hover,
+.editorial-editor-tab:focus-visible {
+  color: var(--text-primary);
+}
+
+.editorial-editor-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--text-primary);
+}
+
+.editorial-editor-single-col {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  gap: 20px;
+}
+
+.editorial-editor-header-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+}
+
+.editorial-editor-desc-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.editorial-editor-desc-snippet {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 560px;
+}
+
+.admin-builder-card-invalid {
+  border-color: var(--text-error, var(--error-600));
+}
+
+.admin-builder-input-invalid,
+.admin-builder-textarea[aria-invalid='true'] {
+  border-color: var(--text-error, var(--error-600));
+}
+
+.admin-builder-field-error {
+  display: block;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--text-error, var(--error-600));
+  background: var(--bg-error, var(--error-50));
+  color: var(--text-error, var(--error-700));
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .admin-template-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .editorial-editor-desc-snippet {
+    max-width: 100%;
+  }
+}

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { getAdminFormModeLabel, getAdminFormStatusLabel } from '@/lib/admin-display'
 import { getDeleteDisabledReason } from '@/lib/form-delete-utils'
+import { FORM_TEMPLATES, type FormTemplateId } from '@/lib/form-templates'
 import FormLogo from '@/components/FormLogo'
 
 interface AdminFormListItem {
@@ -41,7 +42,8 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [pendingDeleteForm, setPendingDeleteForm] = useState<AdminFormListItem | null>(null)
-  const [newFormTitle, setNewFormTitle] = useState('Form baru')
+  const [newFormTitle, setNewFormTitle] = useState('')
+  const [selectedTemplateId, setSelectedTemplateId] = useState<FormTemplateId>('event_registration')
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -170,7 +172,8 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
   }
 
   const handleOpenCreateModal = () => {
-    setNewFormTitle('Form baru')
+    setNewFormTitle('')
+    setSelectedTemplateId('event_registration')
     setShowCreateModal(true)
     setFeedback(null)
   }
@@ -189,7 +192,7 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
       const res = await fetch('/api/admin/forms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({ title, templateId: selectedTemplateId }),
       })
       const json = await res.json()
 
@@ -905,11 +908,11 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
           <div className="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="create-form-title">
             <div className="admin-modal-head">
               <h3 id="create-form-title">Buat form baru</h3>
-              <p>Tentukan judul awal. Anda bisa mengubah detail dan pertanyaan setelah form dibuat.</p>
+              <p>Tulis judul lalu pilih template awal agar formulir siap dipakai lebih cepat.</p>
             </div>
 
             <label className="admin-builder-field">
-                <span>Judul form</span>
+              <span>Judul form</span>
               <textarea
                 value={newFormTitle}
                 onChange={(event) => setNewFormTitle(event.target.value.replace(/\r?\n/g, ' '))}
@@ -922,11 +925,39 @@ export default function AdminFormsList({ isSuperAdmin = false }: { isSuperAdmin?
                   }
                 }}
                 className="admin-builder-textarea admin-builder-title-textarea"
-                placeholder="Masukkan judul form"
+                placeholder="Misal: Pendaftaran Workshop AI 2026"
                 rows={2}
                 autoFocus
               />
             </label>
+
+            <div className="admin-template-picker" role="radiogroup" aria-label="Pilih template awal">
+              <span className="admin-template-picker-label">Template awal</span>
+              <div className="admin-template-grid">
+                {FORM_TEMPLATES.map((template) => {
+                  const isSelected = selectedTemplateId === template.id
+                  return (
+                    <button
+                      key={template.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      className={`admin-template-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => setSelectedTemplateId(template.id)}
+                      disabled={creating}
+                    >
+                      <div className="admin-template-card-head">
+                        <strong>{template.name}</strong>
+                        <span className="admin-template-card-meta">
+                          {template.mode === 'QUIZ' ? 'Kuis' : `${template.fields.length} field`}
+                        </span>
+                      </div>
+                      <small>{template.summary}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
             <div className="admin-modal-actions">
               <button

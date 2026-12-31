@@ -8,6 +8,7 @@ import {
   buildSyncedFieldKeyMap,
   canAutoSaveForm,
   countActiveConditionalRoutes,
+  getFormValidationErrors,
   restoreDeletedField,
   type DeletedFieldUndoState,
 } from '@/lib/admin-form-editor-utils'
@@ -168,9 +169,11 @@ export default function AdminFormEditor({ formId }: Props) {
   const [lastSavedSnapshot, setLastSavedSnapshot] = useState<string | null>(null)
   const [bulkText, setBulkText] = useState('')
   const [bulkFieldId, setBulkFieldId] = useState<string | null>(null)
+  const [activeEditorTab, setActiveEditorTab] = useState<'questions' | 'steps' | 'settings'>('questions')
+  const [showDescriptionEditor, setShowDescriptionEditor] = useState(false)
   const [activeStepTab, setActiveStepTab] = useState<string>('all')
   const [collapsedFieldIds, setCollapsedFieldIds] = useState<Set<string>>(new Set())
-  const [showOutline, setShowOutline] = useState(false)
+  const [showOutline, setShowOutline] = useState(true)
   const [highlightedFieldId, setHighlightedFieldId] = useState<string | null>(null)
   const [autoNewStepOnAdd, setAutoNewStepOnAdd] = useState(false)
   const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
@@ -180,11 +183,26 @@ export default function AdminFormEditor({ formId }: Props) {
   const [expandedAdvancedFieldIds, setExpandedAdvancedFieldIds] = useState<Set<string>>(new Set())
   const [expandedRouteKeys, setExpandedRouteKeys] = useState<Set<string>>(new Set())
   const [pendingFocusFieldId, setPendingFocusFieldId] = useState<string | null>(null)
+  const [pendingFocusOptionKey, setPendingFocusOptionKey] = useState<string | null>(null)
+  const [titleError, setTitleError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [fieldKeyMap, setFieldKeyMap] = useState<Map<string, string>>(() => new Map())
+  const titleInputRef = useRef<HTMLTextAreaElement>(null)
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null)
   const labelInputRefs = useRef<Map<string, HTMLInputElement | HTMLTextAreaElement>>(new Map())
+  const optionInputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
+  const handleSaveRef = useRef<(overrideStatus?: AdminFormDetail['status']) => Promise<void>>(async () => {})
   const latestSnapshotRef = useRef<string | null>(null)
   const undoTimerRef = useRef<number | null>(null)
+
+  const clearFieldError = (fieldId: string) => {
+    setFieldErrors((prev) => {
+      if (!(fieldId in prev)) return prev
+      const next = { ...prev }
+      delete next[fieldId]
+      return next
+    })
+  }
 
   const getFieldReactKey = (fieldId: string) => fieldKeyMap.get(fieldId) ?? fieldId
 
@@ -346,7 +364,7 @@ export default function AdminFormEditor({ formId }: Props) {
 
   const visibleFields = useMemo(() => {
     if (!form) return []
-    if (activeStepTab === 'all') return form.fields
+    if (form.pages.length <= 1 || activeStepTab === 'all') return form.fields
     return form.fields.filter((field) => field.pageId === activeStepTab)
   }, [form, activeStepTab])
 
@@ -381,6 +399,31 @@ export default function AdminFormEditor({ formId }: Props) {
 
     return () => window.clearTimeout(timer)
   }, [pendingFocusFieldId, form])
+
+  useEffect(() => {
+    if (!pendingFocusOptionKey || !form) return
+    const inputEl = optionInputRefs.current.get(pendingFocusOptionKey)
+    if (!inputEl) return
+
+    const timer = window.setTimeout(() => {
+      inputEl.focus()
+      inputEl.select()
+      setPendingFocusOptionKey(null)
+    }, 30)
+
+    return () => window.clearTimeout(timer)
+  }, [pendingFocusOptionKey, form])
+
+  useEffect(() => {
+    const handleSaveShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        void handleSaveRef.current()
+      }
+    }
+    window.addEventListener('keydown', handleSaveShortcut)
+    return () => window.removeEventListener('keydown', handleSaveShortcut)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -465,6 +508,7 @@ export default function AdminFormEditor({ formId }: Props) {
   }
 
   const updateField = (fieldId: string, patch: Partial<EditableField>) => {
+    clearFieldError(fieldId)
     setForm((current) => {
       if (!current) return current
       return {
@@ -482,6 +526,7 @@ export default function AdminFormEditor({ formId }: Props) {
     const index = form.fields.findIndex((field) => field.id === fieldId)
     if (index === -1) return
 
+    clearFieldError(fieldId)
     const removedField = form.fields[index]
     const wasCollapsed = collapsedFieldIds.has(fieldId)
 
@@ -591,6 +636,7 @@ export default function AdminFormEditor({ formId }: Props) {
   }
 
   const handleJumpToField = (fieldId: string, pageId: string) => {
+    setActiveEditorTab('questions')
     if (activeStepTab !== 'all' && activeStepTab !== pageId) {
       setActiveStepTab(pageId)
     }
@@ -789,6 +835,7 @@ export default function AdminFormEditor({ formId }: Props) {
     optionIndex: number,
     patch: Partial<EditableField['options'][number]>
   ) => {
+    clearFieldError(fieldId)
     setForm((current) => {
       if (!current) return current
 
@@ -820,6 +867,7 @@ export default function AdminFormEditor({ formId }: Props) {
   }
 
   const addOption = (fieldId: string) => {
+    clearFieldError(fieldId)
     setForm((current) => {
       if (!current) return current
 
@@ -845,7 +893,34 @@ export default function AdminFormEditor({ formId }: Props) {
     })
   }
 
+  const insertOptionAfter = (fieldId: string, optionIndex: number, fieldReactKey: string) => {
+    clearFieldError(fieldId)
+    setForm((current) => {
+      if (!current) return current
+
+      return {
+        ...current,
+        fields: current.fields.map((field) => {
+          if (field.id !== fieldId) return field
+          const nextOptions = [...field.options]
+          nextOptions.splice(optionIndex + 1, 0, {
+            label: '',
+            isCorrect: false,
+            points: 0,
+            nextPageId: '',
+          })
+          return {
+            ...field,
+            options: nextOptions,
+          }
+        }),
+      }
+    })
+    setPendingFocusOptionKey(`${fieldReactKey}:${optionIndex + 1}`)
+  }
+
   const removeOption = (fieldId: string, optionIndex: number) => {
+    clearFieldError(fieldId)
     setForm((current) => {
       if (!current) return current
 
@@ -900,6 +975,7 @@ export default function AdminFormEditor({ formId }: Props) {
       }
     })
 
+    clearFieldError(fieldId)
     setBulkFieldId(null)
     setBulkText('')
   }
@@ -997,18 +1073,43 @@ export default function AdminFormEditor({ formId }: Props) {
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = async (overrideStatus?: AdminFormDetail['status']) => {
     if (!form) return
 
-    const hasEmptyStep = form.pages.some((page) => getStepFieldCount(page.id) === 0)
-    if (hasEmptyStep) {
+    const nextForm: AdminFormDetail = overrideStatus
+      ? { ...form, status: overrideStatus }
+      : form
+
+    const validation = getFormValidationErrors(nextForm)
+    setTitleError(validation.titleError)
+    setFieldErrors(validation.fieldErrors)
+
+    if (validation.summaryMessage) {
       setMessage(null)
-      setError('Setiap langkah harus memiliki minimal satu field sebelum disimpan')
+      setError(validation.summaryMessage)
+
+      if (validation.titleError) {
+        setActiveEditorTab('questions')
+        window.setTimeout(() => {
+          titleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          titleInputRef.current?.focus()
+        }, 50)
+      } else if (validation.firstInvalidFieldId) {
+        const offendingField = nextForm.fields.find((field) => field.id === validation.firstInvalidFieldId)
+        if (offendingField) {
+          handleJumpToField(offendingField.id, offendingField.pageId)
+          if (!offendingField.label.trim()) {
+            setPendingFocusFieldId(offendingField.id)
+          }
+        }
+      } else if (validation.emptyStepIds.length > 0) {
+        setActiveEditorTab('steps')
+      }
       return
     }
 
-    const submittedSnapshot = createFormSnapshot(form)
-    const submittedFields = form.fields.map((field) => ({ id: field.id }))
+    const submittedSnapshot = createFormSnapshot(nextForm)
+    const submittedFields = nextForm.fields.map((field) => ({ id: field.id }))
     setSaving(true)
     setMessage(null)
     setError(null)
@@ -1018,14 +1119,14 @@ export default function AdminFormEditor({ formId }: Props) {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: form.title,
-          description: form.description ?? '',
-          successMessage: form.successMessage ?? '',
-          status: form.status,
-          mode: form.mode,
-          quizSettings: form.quizSettings,
-          pages: form.pages,
-          fields: form.fields.map((field) => ({
+          title: nextForm.title,
+          description: nextForm.description ?? '',
+          successMessage: nextForm.successMessage ?? '',
+          status: nextForm.status,
+          mode: nextForm.mode,
+          quizSettings: nextForm.quizSettings,
+          pages: nextForm.pages,
+          fields: nextForm.fields.map((field) => ({
             id: field.id,
             type: field.type,
             label: field.label,
@@ -1052,8 +1153,10 @@ export default function AdminFormEditor({ formId }: Props) {
       const persistedForm = json.data as AdminFormDetail
       syncFieldKeysAfterSave(submittedFields, persistedForm.fields)
       setLastSavedSnapshot(createFormSnapshot(persistedForm))
+      setTitleError(null)
+      setFieldErrors({})
 
-      if (latestSnapshotRef.current === submittedSnapshot) {
+      if (latestSnapshotRef.current === submittedSnapshot || overrideStatus) {
         setForm(persistedForm)
       } else {
         // Preserve newer keystrokes typed while auto-save was in flight; only remap new-* IDs to persisted IDs
@@ -1082,13 +1185,17 @@ export default function AdminFormEditor({ formId }: Props) {
           })
         }
       }
-      setMessage('Form berhasil diperbarui')
+      setMessage(overrideStatus === 'PUBLISHED' ? 'Form berhasil dipublikasikan' : 'Form berhasil diperbarui')
     } catch {
       setError('Gagal menyimpan perubahan')
     } finally {
       setSaving(false)
     }
   }
+
+  useEffect(() => {
+    handleSaveRef.current = handleSave
+  })
 
   const handleDiscardChanges = () => {
     if (!form || !lastSavedSnapshot) {
@@ -1100,6 +1207,8 @@ export default function AdminFormEditor({ formId }: Props) {
       ...form,
       ...snapshot,
     })
+    setTitleError(null)
+    setFieldErrors({})
     setMessage(null)
     setError(null)
   }
@@ -1207,12 +1316,31 @@ export default function AdminFormEditor({ formId }: Props) {
           </button>
           <button
             type="button"
-            className="editorial-form-editor-primary-btn"
-            onClick={handleSave}
+            className="editorial-form-editor-ghost-btn"
+            onClick={handleDiscardChanges}
+            disabled={!isDirty || saving}
+          >
+            Batalkan
+          </button>
+          <button
+            type="button"
+            className={form.status === 'PUBLISHED' ? 'editorial-form-editor-primary-btn' : 'editorial-form-editor-ghost-btn'}
+            onClick={() => void handleSave()}
             disabled={saving}
+            title="Simpan perubahan (Ctrl+S)"
           >
             {saving ? 'Menyimpan...' : 'Simpan'}
           </button>
+          {form.status !== 'PUBLISHED' && (
+            <button
+              type="button"
+              className="editorial-form-editor-primary-btn"
+              onClick={() => void handleSave('PUBLISHED')}
+              disabled={saving}
+            >
+              Publikasikan
+            </button>
+          )}
         </div>
       </header>
 
@@ -1233,7 +1361,7 @@ export default function AdminFormEditor({ formId }: Props) {
               <span>
                 {isDirty
                   ? canAutoSaveForm(form)
-                    ? 'Auto-save aktif. Simpan manual untuk memperbarui segera.'
+                    ? 'Auto-save aktif. Tekan Ctrl+S untuk menyimpan segera.'
                     : 'Lengkapi judul, label pertanyaan, dan opsi agar auto-save aktif.'
                   : 'Versi editor dan database tersinkronisasi.'}
               </span>
@@ -1255,483 +1383,309 @@ export default function AdminFormEditor({ formId }: Props) {
           <span className="admin-breadcrumb-current muted">Editor</span>
         </nav>
 
-        <div className="admin-builder-grid editorial-form-editor-grid">
-          <section className="admin-builder-panel editorial-form-editor-panel editorial-form-editor-settings-panel">
-          <h2>Informasi form</h2>
-          <p className="editorial-form-editor-section-note">
-            Atur identitas form, status publikasi, dan pesan yang tampil setelah pengisi mengirim data.
-          </p>
-          <label className="admin-builder-field">
-            <span>Judul</span>
-            <textarea
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value.replace(/\r?\n/g, ' ') })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                }
-              }}
-              className="admin-builder-textarea admin-builder-title-textarea"
-              rows={2}
-              placeholder="Judul formulir"
-            />
-          </label>
-          <div className="admin-builder-field admin-builder-description-field">
-            <div className="admin-builder-description-header">
-              <span className="admin-builder-field-label">Deskripsi</span>
-              <div className="admin-builder-desc-actions">
-                <div className="admin-builder-desc-toolbar" role="toolbar" aria-label="Format deskripsi">
-                  <button
-                    type="button"
-                    className="admin-desc-tool-btn"
-                    onClick={() => handleInsertDescriptionFormatting('bold')}
-                    title="Teks Tebal (**teks**)"
-                  >
-                    <strong>B</strong>
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-desc-tool-btn"
-                    onClick={() => handleInsertDescriptionFormatting('list')}
-                    title="Daftar Poin (- poin)"
-                  >
-                    • List
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-desc-tool-btn"
-                    onClick={() => handleInsertDescriptionFormatting('ordered')}
-                    title="Daftar Nomor (1. poin)"
-                  >
-                    1. Angka
-                  </button>
-                </div>
-                <div className="admin-desc-tabs">
-                  <button
-                    type="button"
-                    className={`admin-desc-tab ${descriptionTab === 'edit' ? 'active' : ''}`}
-                    onClick={() => setDescriptionTab('edit')}
-                  >
-                    Tulis
-                  </button>
-                  <button
-                    type="button"
-                    className={`admin-desc-tab ${descriptionTab === 'preview' ? 'active' : ''}`}
-                    onClick={() => setDescriptionTab('preview')}
-                  >
-                    Pratinjau
-                  </button>
-                </div>
-              </div>
-            </div>
+        <div
+          className="editorial-editor-tabs"
+          role="tablist"
+          aria-label="Bagian Editor Formulir"
+          onKeyDown={(e) => {
+            const tabIds: Array<'questions' | 'steps' | 'settings'> = ['questions', 'steps', 'settings']
+            const currentIdx = tabIds.indexOf(activeEditorTab)
+            if (e.key === 'ArrowRight') {
+              e.preventDefault()
+              setActiveEditorTab(tabIds[(currentIdx + 1) % tabIds.length])
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault()
+              setActiveEditorTab(tabIds[(currentIdx - 1 + tabIds.length) % tabIds.length])
+            }
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeEditorTab === 'questions'}
+            aria-controls="editor-tab-questions"
+            className={`editorial-editor-tab ${activeEditorTab === 'questions' ? 'active' : ''}`}
+            onClick={() => setActiveEditorTab('questions')}
+          >
+            <span>Pertanyaan</span>
+            <span className="admin-step-tab-badge">{form.fields.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeEditorTab === 'steps'}
+            aria-controls="editor-tab-steps"
+            className={`editorial-editor-tab ${activeEditorTab === 'steps' ? 'active' : ''}`}
+            onClick={() => setActiveEditorTab('steps')}
+          >
+            <span>Langkah & Alur</span>
+            <span className="admin-step-tab-badge">{form.pages.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeEditorTab === 'settings'}
+            aria-controls="editor-tab-settings"
+            className={`editorial-editor-tab ${activeEditorTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveEditorTab('settings')}
+          >
+            <span>Pengaturan & Bagikan</span>
+          </button>
+        </div>
 
-            {descriptionTab === 'edit' ? (
-              <>
-                <textarea
-                  ref={descriptionTextareaRef}
-                  value={form.description ?? ''}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="admin-builder-textarea admin-builder-description-textarea"
-                  rows={6}
-                  placeholder={`Contoh:\nFormulir ini digunakan untuk pendaftaran seleksi e-sport KORPRI.\n\nKetentuan:\n- Mobile Legends: tim 5-6 orang\n- eFootball: tim 2 orang\n\nPendaftaran dibuka sampai 19 Oktober 2026.`}
-                />
-                <p className="admin-builder-field-hint">
-                  Mendukung baris baru, daftar list (<code>-</code> atau <code>1.</code>), dan teks tebal (<code>**teks**</code>).
-                </p>
-              </>
-            ) : (
-              <div className="admin-builder-description-preview-box">
-                <FormDescription
-                  description={form.description}
-                  fallback="Belum ada deskripsi yang ditulis."
-                  variant="admin"
-                />
-              </div>
-            )}
-          </div>
-          <label className="admin-builder-field">
-            <span>Pesan sukses</span>
-            <textarea
-              value={form.successMessage ?? ''}
-              onChange={(e) => setForm({ ...form, successMessage: e.target.value })}
-              className="admin-builder-textarea"
-              rows={3}
-            />
-          </label>
-          <label className="admin-builder-field">
-            <span>Status</span>
-            <select
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value as AdminFormDetail['status'] })}
-              className="admin-builder-select"
+        <div className="editorial-editor-single-col">
+          {activeEditorTab === 'questions' && (
+            <section
+              id="editor-tab-questions"
+              role="tabpanel"
+              className="admin-builder-panel editorial-form-editor-panel editorial-form-editor-structure-panel"
             >
-              <option value="DRAFT">Draft</option>
-              <option value="PUBLISHED">Publik</option>
-              <option value="ARCHIVED">Arsip</option>
-            </select>
-          </label>
-          <label className="admin-builder-field">
-            <span>Mode</span>
-            <select
-              value={form.mode}
-              onChange={(e) => setForm({ ...form, mode: e.target.value as AdminFormDetail['mode'] })}
-              className="admin-builder-select"
-            >
-              <option value="STANDARD">Standar</option>
-              <option value="QUIZ">QUIZ</option>
-              <option value="ATTENDANCE">PRESENSI + QUIZ + EVALUASI</option>
-            </select>
-          </label>
-             <small>
-               {usesAttendanceMode
-                 ? 'Mode ini ditujukan untuk form gabungan presensi, kuis, dan evaluasi dengan builder multi-langkah.'
-                 : 'Mode kuis atau standar tetap bisa memakai langkah dan branching sesuai kebutuhan.'}
-            </small>
-          {usesQuizScoring && (
-            <label className="admin-builder-field">
-              <span>Nilai lulus (%)</span>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={form.quizSettings.passingPercentage}
-                onChange={(e) => setForm({
-                  ...form,
-                  quizSettings: {
-                    passingPercentage: Math.min(100, Math.max(1, Number(e.target.value) || 1)),
-                  },
-                })}
-                className="admin-builder-input admin-builder-points-input"
-              />
-              <small>Peserta dinyatakan lulus jika skornya mencapai persentase ini dari total nilai kuis.</small>
-            </label>
-          )}
-          <div className="admin-builder-share-panel">
-            <div className="admin-builder-share-head">
-              <h3>Bagikan form</h3>
-              <p>
-                {publicFormPath
-                  ? 'Gunakan link ini untuk membagikan form ke pengisi.'
-                  : isDirty
-                    ? 'Simpan perubahan terlebih dahulu agar status publikasi aktif.'
-                    : 'Publikasikan form terlebih dahulu untuk mengaktifkan link publik.'}
-              </p>
-            </div>
-            <div className="admin-builder-share-url">
-              <code>{publicFormPath ?? '/f/{slug}'}</code>
-            </div>
-            <div className="admin-action-group">
-              <button
-                type="button"
-                className="admin-link-btn admin-copy-btn"
-                onClick={(event) => {
-                  handleCopyPublicUrl()
-                  closeShareMenu(event.currentTarget.closest('details'))
-                }}
-                disabled={!publicFormPath}
-              >
-                {copied ? 'Tersalin' : 'Salin Link'}
-              </button>
-              {publicFormPath ? (
-                <details className="admin-share-menu">
-                  <summary className="admin-link-btn admin-share-summary">
-                    Bagikan
-                  </summary>
-                  <div className="admin-share-menu-panel">
-                    <button
-                      type="button"
-                      className="admin-link-btn admin-share-btn whatsapp"
-                      onClick={handleShareWhatsApp}
-                    >
-                      WhatsApp
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-link-btn admin-share-btn x"
-                      onClick={handleShareX}
-                    >
-                      X
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-link-btn admin-share-btn threads"
-                      onClick={handleShareThreads}
-                    >
-                      Threads
-                    </button>
-                    <Link
-                      href={publicFormPath}
-                      className="admin-link-btn"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Lihat form publik
-                    </Link>
-                  </div>
-                </details>
-              ) : (
-                <button type="button" className="admin-link-btn admin-share-summary" disabled>
-                  Bagikan
-                </button>
-              )}
-            </div>
-          </div>
-          </section>
+              <div className="editorial-editor-header-card">
+                <label className="admin-builder-field">
+                  <span>Judul formulir</span>
+                  <textarea
+                    ref={titleInputRef}
+                    value={form.title}
+                    onChange={(e) => {
+                      setTitleError(null)
+                      setForm({ ...form, title: e.target.value.replace(/\r?\n/g, ' ') })
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                      }
+                    }}
+                    className="admin-builder-textarea admin-builder-title-textarea"
+                    aria-invalid={Boolean(titleError)}
+                    rows={2}
+                    placeholder="Judul formulir"
+                  />
+                  {titleError && (
+                    <span className="admin-builder-field-error" role="alert">{titleError}</span>
+                  )}
+                </label>
 
-          <section className="admin-builder-panel editorial-form-editor-panel editorial-form-editor-structure-panel">
-          <h2>Struktur form</h2>
-          <p className="editorial-form-editor-section-note">
-            Susun langkah, pertanyaan, opsi jawaban, dan alur percabangan dari satu tempat.
-          </p>
-          <div className="admin-builder-pages-panel">
-            <div className="admin-builder-pages-head">
-              <div>
-                <h3>Langkah Form</h3>
-                <p>Kelompokkan pertanyaan per langkah. Setiap langkah harus memiliki minimal satu field.</p>
-              </div>
-              <div className="admin-builder-pages-actions">
-                <button
-                  type="button"
-                  onClick={autoSplitOneQuestionPerStep}
-                  className="admin-secondary-btn"
-                  title="Pecah setiap pertanyaan ke langkahnya masing-masing secara berurutan"
-                  disabled={!form.fields || form.fields.length === 0}
-                >
-                  Pecah 1 Pertanyaan / Langkah
-                </button>
-                <button
-                  type="button"
-                  onClick={combineAllToOneStep}
-                  className="admin-secondary-btn"
-                  title="Gabungkan semua pertanyaan ke dalam 1 langkah tunggal"
-                  disabled={form.pages.length <= 1}
-                >
-                  Gabungkan ke 1 Langkah
-                </button>
-                <button
-                  type="button"
-                  onClick={addPage}
-                  className="admin-secondary-btn admin-builder-add-btn"
-                >
-                  + Tambah Langkah
-                </button>
-              </div>
-            </div>
-            <div className="admin-builder-page-list">
-              {form.pages.map((page, index) => (
-                <div key={page.id} className="admin-builder-page-card">
-                  <div className="admin-builder-page-card-head">
-                    <strong>Langkah {index + 1}</strong>
-                    <button
-                      type="button"
-                      onClick={() => removePage(page.id)}
-                      className="admin-builder-icon-btn danger"
-                      disabled={form.pages.length <= 1}
-                      aria-label={`Hapus Langkah ${index + 1}`}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  <small>
-                    {getStepFieldCount(page.id)} field pada langkah ini.
-                  </small>
-                  {getStepFieldCount(page.id) === 0 && (
-                    <small className="admin-builder-warning-text">
-                      Langkah kosong tidak bisa disimpan. Tambahkan field atau pindahkan field ke langkah ini.
-                    </small>
+                <div className="editorial-editor-desc-toggle-row">
+                  <button
+                    type="button"
+                    className="admin-builder-disclosure-btn"
+                    aria-expanded={showDescriptionEditor}
+                    onClick={() => setShowDescriptionEditor((prev) => !prev)}
+                  >
+                    {showDescriptionEditor
+                      ? '▾ Sembunyikan deskripsi'
+                      : form.description?.trim()
+                        ? '▸ Ubah deskripsi'
+                        : '+ Tambah deskripsi'}
+                  </button>
+                  {!showDescriptionEditor && form.description?.trim() && (
+                    <span className="editorial-editor-desc-snippet">
+                      {form.description.replace(/\s+/g, ' ').trim()}
+                    </span>
                   )}
                 </div>
-              ))}
-            </div>
-          </div>
-          <div className="admin-outline-panel">
-            <div
-              className="admin-outline-header"
-              onClick={() => setShowOutline((prev) => !prev)}
-              role="button"
-              tabIndex={0}
-              aria-expanded={showOutline}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  setShowOutline((prev) => !prev)
-                }
-              }}
-            >
-              <div className="admin-outline-header-left">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-                <strong>Peta Navigasi Formulir (Outline)</strong>
-                <small>({form.fields.length} pertanyaan)</small>
-              </div>
-              <span className={`admin-builder-chevron ${showOutline ? '' : 'collapsed'}`}>▼</span>
-            </div>
 
-            {showOutline && (
-              <div className="admin-outline-body">
-                {form.pages.map((page, pageIdx) => {
-                  const stepFields = form.fields.filter((f) => f.pageId === page.id)
-                  return (
-                    <div key={page.id} className="admin-outline-step-group">
-                      <div className="admin-outline-step-title">
-                        <span>{`Langkah ${pageIdx + 1}`}</span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--ledger-muted)' }}>({stepFields.length} field)</span>
-                      </div>
-                      {stepFields.length === 0 ? (
-                        <small style={{ color: 'var(--ledger-muted)', paddingLeft: '8px', fontStyle: 'italic' }}>
-                          Belum ada field di langkah ini
-                        </small>
-                      ) : (
-                        <div className="admin-outline-list">
-                          {stepFields.map((f) => {
-                            const globalIdx = form.fields.findIndex((item) => item.id === f.id)
-                            return (
-                              <button
-                                key={f.id}
-                                type="button"
-                                className={`admin-outline-item ${highlightedFieldId === f.id ? 'active' : ''}`}
-                                onClick={() => handleJumpToField(f.id, f.pageId)}
-                              >
-                                <span className="admin-outline-item-index">#{globalIdx + 1}</span>
-                                <span className="admin-outline-item-label">{f.label || f.name || 'Pertanyaan tanpa label'}</span>
-                                <span className="admin-outline-item-type">{fieldTypeLabels[f.type]}</span>
-                              </button>
-                            )
-                          })}
+                {showDescriptionEditor && (
+                  <div className="admin-builder-field admin-builder-description-field">
+                    <div className="admin-builder-description-header">
+                      <span className="admin-builder-field-label">Deskripsi</span>
+                      <div className="admin-builder-desc-actions">
+                        <div className="admin-builder-desc-toolbar" role="toolbar" aria-label="Format deskripsi">
+                          <button
+                            type="button"
+                            className="admin-desc-tool-btn"
+                            onClick={() => handleInsertDescriptionFormatting('bold')}
+                            title="Teks Tebal (**teks**)"
+                          >
+                            <strong>B</strong>
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-desc-tool-btn"
+                            onClick={() => handleInsertDescriptionFormatting('list')}
+                            title="Daftar Poin (- poin)"
+                          >
+                            • List
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-desc-tool-btn"
+                            onClick={() => handleInsertDescriptionFormatting('ordered')}
+                            title="Daftar Nomor (1. poin)"
+                          >
+                            1. Angka
+                          </button>
                         </div>
-                      )}
+                        <div className="admin-desc-tabs">
+                          <button
+                            type="button"
+                            className={`admin-desc-tab ${descriptionTab === 'edit' ? 'active' : ''}`}
+                            onClick={() => setDescriptionTab('edit')}
+                          >
+                            Tulis
+                          </button>
+                          <button
+                            type="button"
+                            className={`admin-desc-tab ${descriptionTab === 'preview' ? 'active' : ''}`}
+                            onClick={() => setDescriptionTab('preview')}
+                          >
+                            Pratinjau
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  )
-                })}
+
+                    {descriptionTab === 'edit' ? (
+                      <>
+                        <textarea
+                          ref={descriptionTextareaRef}
+                          value={form.description ?? ''}
+                          onChange={(e) => setForm({ ...form, description: e.target.value })}
+                          className="admin-builder-textarea admin-builder-description-textarea"
+                          rows={5}
+                          placeholder={`Contoh:\nFormulir ini digunakan untuk pendaftaran seleksi e-sport KORPRI.\n\nKetentuan:\n- Mobile Legends: tim 5-6 orang\n- eFootball: tim 2 orang\n\nPendaftaran dibuka sampai 19 Oktober 2026.`}
+                        />
+                        <p className="admin-builder-field-hint">
+                          Mendukung baris baru, daftar list (<code>-</code> atau <code>1.</code>), dan teks tebal (<code>**teks**</code>).
+                        </p>
+                      </>
+                    ) : (
+                      <div className="admin-builder-description-preview-box">
+                        <FormDescription
+                          description={form.description}
+                          fallback="Belum ada deskripsi yang ditulis."
+                          variant="admin"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <div className="admin-step-tabs-container">
-            <div
-              className="admin-step-tabs"
-              role="tablist"
-              aria-label="Navigasi Langkah Formulir"
-              onKeyDown={(e) => {
-                const tabIds = ['all', ...form.pages.map((p) => p.id)]
-                const currentIdx = tabIds.indexOf(activeStepTab)
-                if (e.key === 'ArrowRight') {
-                  e.preventDefault()
-                  const next = tabIds[(currentIdx + 1) % tabIds.length]
-                  setActiveStepTab(next)
-                } else if (e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  const prev = tabIds[(currentIdx - 1 + tabIds.length) % tabIds.length]
-                  setActiveStepTab(prev)
-                }
-              }}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeStepTab === 'all'}
-                aria-controls="editor-fields-panel"
-                className={`admin-step-tab ${activeStepTab === 'all' ? 'active' : ''}`}
-                onClick={() => setActiveStepTab('all')}
-              >
-                <span>Semua Langkah</span>
-                <span className="admin-step-tab-badge">{form.fields.length}</span>
-              </button>
-              {form.pages.map((page, index) => {
-                const count = getStepFieldCount(page.id)
-                const isActive = activeStepTab === page.id
-                return (
-                  <button
-                    key={page.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls="editor-fields-panel"
-                    className={`admin-step-tab ${isActive ? 'active' : ''}`}
-                    onClick={() => setActiveStepTab(page.id)}
+
+              {form.pages.length > 1 && (
+                <div className="admin-step-tabs-container">
+                  <div
+                    className="admin-step-tabs"
+                    role="tablist"
+                    aria-label="Navigasi Langkah Formulir"
+                    onKeyDown={(e) => {
+                      const tabIds = ['all', ...form.pages.map((p) => p.id)]
+                      const currentIdx = tabIds.indexOf(activeStepTab)
+                      if (e.key === 'ArrowRight') {
+                        e.preventDefault()
+                        const next = tabIds[(currentIdx + 1) % tabIds.length]
+                        setActiveStepTab(next)
+                      } else if (e.key === 'ArrowLeft') {
+                        e.preventDefault()
+                        const prev = tabIds[(currentIdx - 1 + tabIds.length) % tabIds.length]
+                        setActiveStepTab(prev)
+                      }
+                    }}
                   >
-                    <span>{`Langkah ${index + 1}`}</span>
-                    <span
-                      className={`admin-step-tab-badge ${count === 0 ? 'empty' : ''}`}
-                      title={count === 0 ? 'Langkah ini belum memiliki field' : undefined}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeStepTab === 'all'}
+                      aria-controls="editor-fields-panel"
+                      className={`admin-step-tab ${activeStepTab === 'all' ? 'active' : ''}`}
+                      onClick={() => setActiveStepTab('all')}
                     >
-                      {count}
-                    </span>
+                      <span>Semua Langkah</span>
+                      <span className="admin-step-tab-badge">{form.fields.length}</span>
+                    </button>
+                    {form.pages.map((page, index) => {
+                      const count = getStepFieldCount(page.id)
+                      const isActive = activeStepTab === page.id
+                      return (
+                        <button
+                          key={page.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-controls="editor-fields-panel"
+                          className={`admin-step-tab ${isActive ? 'active' : ''}`}
+                          onClick={() => setActiveStepTab(page.id)}
+                        >
+                          <span>{`Langkah ${index + 1}`}</span>
+                          <span
+                            className={`admin-step-tab-badge ${count === 0 ? 'empty' : ''}`}
+                            title={count === 0 ? 'Langkah ini belum memiliki field' : undefined}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="admin-builder-toolbar">
+                <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
+                  <span className="admin-builder-toolbar-target-pill">
+                    {autoNewStepOnAdd
+                      ? 'Mode 1 Pertanyaan 1 Langkah Aktif (Pertanyaan baru otomatis dibuatkan langkah baru)'
+                      : activeStepTab === 'all' || form.pages.length <= 1
+                        ? `Menambahkan ke: ${getStepLabel(form.pages[form.pages.length - 1]?.id ?? '')}`
+                        : `Menambahkan ke: ${getStepLabel(activeStepTab)}`}
+                  </span>
+                  <label className="admin-auto-step-toggle" title="Jika aktif, setiap pertanyaan baru yang Anda tambahkan otomatis dibuatkan langkah baru">
+                    <input
+                      type="checkbox"
+                      checked={autoNewStepOnAdd}
+                      onChange={(e) => setAutoNewStepOnAdd(e.target.checked)}
+                    />
+                    <span>Otomatis langkah baru untuk tiap pertanyaan baru</span>
+                  </label>
+                </div>
+                {fieldTypeOptions.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => addField(type)}
+                    className="admin-secondary-btn admin-builder-add-btn"
+                  >
+                    + {fieldTypeLabels[type]}
                   </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="admin-builder-toolbar">
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
-              <span className="admin-builder-toolbar-target-pill">
-                {autoNewStepOnAdd
-                  ? 'Mode 1 Pertanyaan 1 Langkah Aktif (Pertanyaan baru otomatis dibuatkan langkah baru)'
-                  : activeStepTab === 'all'
-                    ? `Menambahkan ke: ${getStepLabel(form.pages[form.pages.length - 1]?.id ?? '')}`
-                    : `Menambahkan ke: ${getStepLabel(activeStepTab)}`}
-              </span>
-              <label className="admin-auto-step-toggle" title="Jika aktif, setiap pertanyaan baru yang Anda tambahkan otomatis dibuatkan langkah baru">
-                <input
-                  type="checkbox"
-                  checked={autoNewStepOnAdd}
-                  onChange={(e) => setAutoNewStepOnAdd(e.target.checked)}
-                />
-                <span>Otomatis langkah baru untuk tiap pertanyaan baru</span>
-              </label>
-            </div>
-            {fieldTypeOptions.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => addField(type)}
-                className="admin-secondary-btn admin-builder-add-btn"
-              >
-                + {fieldTypeLabels[type]}
-              </button>
-            ))}
-          </div>
-          <div id="editor-fields-panel" role="tabpanel" className="admin-builder-fields">
-            <div className="admin-builder-mass-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.82rem', color: 'var(--ledger-muted)', fontWeight: 600 }}>
-                {visibleFields.length} pertanyaan {activeStepTab !== 'all' ? 'di langkah ini' : 'total'}
-              </span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={expandAll}
-                  className="admin-builder-mass-btn"
-                >
-                  Buka Semua
-                </button>
-                <span style={{ color: 'var(--ledger-muted)', fontSize: '0.8rem' }}>•</span>
-                <button
-                  type="button"
-                  onClick={collapseAll}
-                  className="admin-builder-mass-btn"
-                >
-                  Tutup Semua
-                </button>
+                ))}
               </div>
-            </div>
-            {visibleFields.length === 0 && activeStepTab !== 'all' ? (
-              <div className="admin-step-empty-card">
-                <p>Langkah ini belum memiliki field.</p>
-                <small>Gunakan tombol tipe field di toolbar atas untuk menambahkan pertanyaan langsung ke langkah ini.</small>
-              </div>
-            ) : (
-              visibleFields.map((field) => {
-                const globalIndex = form.fields.findIndex((f) => f.id === field.id)
-                const isCollapsed = collapsedFieldIds.has(field.id)
-                const fieldReactKey = getFieldReactKey(field.id)
-                const isAdvancedExpanded = Boolean(field.copyFromFieldId) || expandedAdvancedFieldIds.has(fieldReactKey)
-                return (
-                <div key={fieldReactKey} id={`field-card-${field.id}`} className={`admin-builder-card ${isCollapsed ? 'collapsed' : ''} ${highlightedFieldId === field.id ? 'admin-builder-card-highlight' : ''}`}>
+              <div id="editor-fields-panel" role="region" aria-label="Daftar Pertanyaan" className="admin-builder-fields">
+                <div className="admin-builder-mass-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--ledger-muted)', fontWeight: 600 }}>
+                    {visibleFields.length} pertanyaan {form.pages.length > 1 && activeStepTab !== 'all' ? 'di langkah ini' : 'total'}
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={expandAll}
+                      className="admin-builder-mass-btn"
+                    >
+                      Buka Semua
+                    </button>
+                    <span style={{ color: 'var(--ledger-muted)', fontSize: '0.8rem' }}>•</span>
+                    <button
+                      type="button"
+                      onClick={collapseAll}
+                      className="admin-builder-mass-btn"
+                    >
+                      Tutup Semua
+                    </button>
+                  </div>
+                </div>
+                {visibleFields.length === 0 && activeStepTab !== 'all' ? (
+                  <div className="admin-step-empty-card">
+                    <p>Langkah ini belum memiliki field.</p>
+                    <small>Gunakan tombol tipe field di toolbar atas untuk menambahkan pertanyaan langsung ke langkah ini.</small>
+                  </div>
+                ) : (
+                  visibleFields.map((field) => {
+                    const globalIndex = form.fields.findIndex((f) => f.id === field.id)
+                    const isCollapsed = collapsedFieldIds.has(field.id)
+                    const fieldReactKey = getFieldReactKey(field.id)
+                    const isAdvancedExpanded = Boolean(field.copyFromFieldId) || expandedAdvancedFieldIds.has(fieldReactKey)
+                    const fieldError = fieldErrors[field.id]
+                    return (
+                    <div key={fieldReactKey} id={`field-card-${field.id}`} className={`admin-builder-card ${isCollapsed ? 'collapsed' : ''} ${highlightedFieldId === field.id ? 'admin-builder-card-highlight' : ''} ${fieldError ? 'admin-builder-card-invalid' : ''}`}>
                   <div
                     className="admin-builder-card-head clickable"
                     onClick={() => toggleFieldCollapse(field.id)}
@@ -1832,8 +1786,15 @@ export default function AdminFormEditor({ formId }: Props) {
                     </div>
                   </div>
 
+                  {isCollapsed && fieldError && (
+                    <p className="admin-builder-field-error" role="alert">{fieldError}</p>
+                  )}
+
                   {!isCollapsed && (
                   <div className="admin-builder-card-body">
+                    {fieldError && (
+                      <p className="admin-builder-field-error" role="alert">{fieldError}</p>
+                    )}
 
                     <div className="admin-builder-field-grid">
                       <label className="admin-builder-field admin-builder-field-main">
@@ -2020,10 +1981,23 @@ export default function AdminFormEditor({ formId }: Props) {
                           <div key={`${fieldReactKey}-option-${optionIndex}`} className="admin-builder-option-card">
                             <div className="admin-builder-option-row">
                               <input
+                                ref={(el) => {
+                                  if (el) {
+                                    optionInputRefs.current.set(optionRouteKey, el)
+                                  } else {
+                                    optionInputRefs.current.delete(optionRouteKey)
+                                  }
+                                }}
                                 value={option.label}
                                 onChange={(e) => updateOption(field.id, optionIndex, { label: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                    e.preventDefault()
+                                    insertOptionAfter(field.id, optionIndex, fieldReactKey)
+                                  }
+                                }}
                                 className="admin-builder-input"
-                                placeholder={`Opsi ${optionIndex + 1}`}
+                                placeholder={`Opsi ${optionIndex + 1} (Enter untuk tambah)`}
                                 />
                               {(field.type === 'radio' || field.type === 'select' || field.type === 'likert') && (
                                 <>
@@ -2258,6 +2232,298 @@ export default function AdminFormEditor({ formId }: Props) {
               ))}
             </div>
           </section>
+          )}
+
+          {activeEditorTab === 'steps' && (
+            <section
+              id="editor-tab-steps"
+              role="tabpanel"
+              className="admin-builder-panel editorial-form-editor-panel editorial-form-editor-structure-panel"
+            >
+              <h2>Langkah &amp; Alur</h2>
+              <p className="editorial-form-editor-section-note">
+                Kelompokkan pertanyaan menjadi beberapa langkah dan lihat peta navigasi lengkap formulir.
+              </p>
+
+              <div className="admin-builder-pages-panel">
+                <div className="admin-builder-pages-head">
+                  <div>
+                    <h3>Langkah Form</h3>
+                    <p>Kelompokkan pertanyaan per langkah. Setiap langkah harus memiliki minimal satu field.</p>
+                  </div>
+                  <div className="admin-builder-pages-actions">
+                    <button
+                      type="button"
+                      onClick={autoSplitOneQuestionPerStep}
+                      className="admin-secondary-btn"
+                      title="Pecah setiap pertanyaan ke langkahnya masing-masing secara berurutan"
+                      disabled={!form.fields || form.fields.length === 0}
+                    >
+                      Pecah 1 Pertanyaan / Langkah
+                    </button>
+                    <button
+                      type="button"
+                      onClick={combineAllToOneStep}
+                      className="admin-secondary-btn"
+                      title="Gabungkan semua pertanyaan ke dalam 1 langkah tunggal"
+                      disabled={form.pages.length <= 1}
+                    >
+                      Gabungkan ke 1 Langkah
+                    </button>
+                    <button
+                      type="button"
+                      onClick={addPage}
+                      className="admin-secondary-btn admin-builder-add-btn"
+                    >
+                      + Tambah Langkah
+                    </button>
+                  </div>
+                </div>
+                <div className="admin-builder-page-list">
+                  {form.pages.map((page, index) => (
+                    <div key={page.id} className="admin-builder-page-card">
+                      <div className="admin-builder-page-card-head">
+                        <strong>Langkah {index + 1}</strong>
+                        <button
+                          type="button"
+                          onClick={() => removePage(page.id)}
+                          className="admin-builder-icon-btn danger"
+                          disabled={form.pages.length <= 1}
+                          aria-label={`Hapus Langkah ${index + 1}`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <small>
+                        {getStepFieldCount(page.id)} field pada langkah ini.
+                      </small>
+                      {getStepFieldCount(page.id) === 0 && (
+                        <small className="admin-builder-warning-text">
+                          Langkah kosong tidak bisa disimpan. Tambahkan field atau pindahkan field ke langkah ini.
+                        </small>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="admin-outline-panel">
+                <div
+                  className="admin-outline-header"
+                  onClick={() => setShowOutline((prev) => !prev)}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={showOutline}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setShowOutline((prev) => !prev)
+                    }
+                  }}
+                >
+                  <div className="admin-outline-header-left">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6" />
+                      <line x1="8" y1="12" x2="21" y2="12" />
+                      <line x1="8" y1="18" x2="21" y2="18" />
+                      <line x1="3" y1="6" x2="3.01" y2="6" />
+                      <line x1="3" y1="12" x2="3.01" y2="12" />
+                      <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                    <strong>Peta Navigasi Formulir (Outline)</strong>
+                    <small>({form.fields.length} pertanyaan)</small>
+                  </div>
+                  <span className={`admin-builder-chevron ${showOutline ? '' : 'collapsed'}`}>▼</span>
+                </div>
+
+                {showOutline && (
+                  <div className="admin-outline-body">
+                    {form.pages.map((page, pageIdx) => {
+                      const stepFields = form.fields.filter((f) => f.pageId === page.id)
+                      return (
+                        <div key={page.id} className="admin-outline-step-group">
+                          <div className="admin-outline-step-title">
+                            <span>{`Langkah ${pageIdx + 1}`}</span>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--ledger-muted)' }}>({stepFields.length} field)</span>
+                          </div>
+                          {stepFields.length === 0 ? (
+                            <small style={{ color: 'var(--ledger-muted)', paddingLeft: '8px', fontStyle: 'italic' }}>
+                              Belum ada field di langkah ini
+                            </small>
+                          ) : (
+                            <div className="admin-outline-list">
+                              {stepFields.map((f) => {
+                                const globalIdx = form.fields.findIndex((item) => item.id === f.id)
+                                return (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    className={`admin-outline-item ${highlightedFieldId === f.id ? 'active' : ''}`}
+                                    onClick={() => handleJumpToField(f.id, f.pageId)}
+                                  >
+                                    <span className="admin-outline-item-index">#{globalIdx + 1}</span>
+                                    <span className="admin-outline-item-label">{f.label || f.name || 'Pertanyaan tanpa label'}</span>
+                                    <span className="admin-outline-item-type">{fieldTypeLabels[f.type]}</span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeEditorTab === 'settings' && (
+            <section
+              id="editor-tab-settings"
+              role="tabpanel"
+              className="admin-builder-panel editorial-form-editor-panel editorial-form-editor-settings-panel"
+            >
+              <h2>Pengaturan &amp; Bagikan</h2>
+              <p className="editorial-form-editor-section-note">
+                Atur pesan selesai, status publikasi, mode penilaian, dan tautan publik formulir.
+              </p>
+
+              <label className="admin-builder-field">
+                <span>Pesan sukses</span>
+                <textarea
+                  value={form.successMessage ?? ''}
+                  onChange={(e) => setForm({ ...form, successMessage: e.target.value })}
+                  className="admin-builder-textarea"
+                  rows={3}
+                />
+              </label>
+
+              <div className="admin-builder-field-grid">
+                <label className="admin-builder-field">
+                  <span>Status</span>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value as AdminFormDetail['status'] })}
+                    className="admin-builder-select"
+                  >
+                    <option value="DRAFT">Draft</option>
+                    <option value="PUBLISHED">Publik</option>
+                    <option value="ARCHIVED">Arsip</option>
+                  </select>
+                </label>
+
+                <label className="admin-builder-field">
+                  <span>Mode</span>
+                  <select
+                    value={form.mode}
+                    onChange={(e) => setForm({ ...form, mode: e.target.value as AdminFormDetail['mode'] })}
+                    className="admin-builder-select"
+                  >
+                    <option value="STANDARD">Standar</option>
+                    <option value="QUIZ">QUIZ</option>
+                    <option value="ATTENDANCE">PRESENSI + QUIZ + EVALUASI</option>
+                  </select>
+                </label>
+              </div>
+              <small>
+                {usesAttendanceMode
+                  ? 'Mode ini ditujukan untuk form gabungan presensi, kuis, dan evaluasi dengan builder multi-langkah.'
+                  : 'Mode kuis atau standar tetap bisa memakai langkah dan branching sesuai kebutuhan.'}
+              </small>
+
+              {usesQuizScoring && (
+                <label className="admin-builder-field">
+                  <span>Nilai lulus (%)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={form.quizSettings.passingPercentage}
+                    onChange={(e) => setForm({
+                      ...form,
+                      quizSettings: {
+                        passingPercentage: Math.min(100, Math.max(1, Number(e.target.value) || 1)),
+                      },
+                    })}
+                    className="admin-builder-input admin-builder-points-input"
+                  />
+                  <small>Peserta dinyatakan lulus jika skornya mencapai persentase ini dari total nilai kuis.</small>
+                </label>
+              )}
+
+              <div className="admin-builder-share-panel">
+                <div className="admin-builder-share-head">
+                  <h3>Bagikan form</h3>
+                  <p>
+                    {publicFormPath
+                      ? 'Gunakan link ini untuk membagikan form ke pengisi.'
+                      : isDirty
+                        ? 'Simpan perubahan terlebih dahulu agar status publikasi aktif.'
+                        : 'Publikasikan form terlebih dahulu untuk mengaktifkan link publik.'}
+                  </p>
+                </div>
+                <div className="admin-builder-share-url">
+                  <code>{publicFormPath ?? '/f/{slug}'}</code>
+                </div>
+                <div className="admin-action-group">
+                  <button
+                    type="button"
+                    className="admin-link-btn admin-copy-btn"
+                    onClick={(event) => {
+                      handleCopyPublicUrl()
+                      closeShareMenu(event.currentTarget.closest('details'))
+                    }}
+                    disabled={!publicFormPath}
+                  >
+                    {copied ? 'Tersalin' : 'Salin Link'}
+                  </button>
+                  {publicFormPath ? (
+                    <details className="admin-share-menu">
+                      <summary className="admin-link-btn admin-share-summary">
+                        Bagikan
+                      </summary>
+                      <div className="admin-share-menu-panel">
+                        <button
+                          type="button"
+                          className="admin-link-btn admin-share-btn whatsapp"
+                          onClick={handleShareWhatsApp}
+                        >
+                          WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-link-btn admin-share-btn x"
+                          onClick={handleShareX}
+                        >
+                          X
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-link-btn admin-share-btn threads"
+                          onClick={handleShareThreads}
+                        >
+                          Threads
+                        </button>
+                        <Link
+                          href={publicFormPath}
+                          className="admin-link-btn"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Lihat form publik
+                        </Link>
+                      </div>
+                    </details>
+                  ) : (
+                    <button type="button" className="admin-link-btn admin-share-summary" disabled>
+                      Bagikan
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </main>
 

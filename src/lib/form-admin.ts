@@ -18,6 +18,10 @@ import {
   serializeFormSettings,
 } from '@/lib/form-settings'
 import {
+  getFormTemplateById,
+  type FormTemplateId,
+} from '@/lib/form-templates'
+import {
   FormSubmissionError,
   type AdminEditableFieldOption,
   type AdminFormDetail,
@@ -721,6 +725,7 @@ export async function createAdminFormRecord(
     FormAdminDeps,
     'getFormRowsById' | 'buildAdminOptionsByField' | 'resolveFormFieldType' | 'mapFieldName' | 'invalidatePublicFormCache' | 'slugify' | 'randomId'
   >,
+  templateId?: FormTemplateId,
 ) {
   const normalizedTitle = title.trim()
 
@@ -731,13 +736,23 @@ export async function createAdminFormRecord(
   const baseSlug = deps.slugify(normalizedTitle) || 'form-baru'
   const candidateSlug = `${baseSlug}-${Date.now().toString().slice(-6)}`
   const formId = deps.randomId('form')
-  const starterFieldIds = [deps.randomId('field'), deps.randomId('field'), deps.randomId('field')]
 
-  const starterFields = [
-    { id: starterFieldIds[0], label: 'Nama Lengkap', type: 'SHORT_TEXT' as const, placeholder: 'Masukkan nama lengkap' },
-    { id: starterFieldIds[1], label: 'Email', type: 'SHORT_TEXT' as const, placeholder: 'Masukkan email' },
-    { id: starterFieldIds[2], label: 'Catatan', type: 'LONG_TEXT' as const, placeholder: 'Tambahkan catatan bila perlu' },
-  ]
+  const template = templateId ? getFormTemplateById(templateId) : null
+  const formMode: FormMode = template?.mode ?? 'STANDARD'
+  const description = template ? (template.description || null) : 'Deskripsi form baru'
+  const successMessage = template?.successMessage ?? 'Terima kasih, data Anda berhasil dikirim.'
+  const starterFieldDefs = template
+    ? template.fields
+    : [
+        { label: 'Nama Lengkap', type: 'SHORT_TEXT' as const, required: true, placeholder: 'Masukkan nama lengkap' },
+        { label: 'Email', type: 'SHORT_TEXT' as const, required: true, placeholder: 'Masukkan email' },
+        { label: 'Catatan', type: 'LONG_TEXT' as const, required: true, placeholder: 'Tambahkan catatan bila perlu' },
+      ]
+  const starterFields = starterFieldDefs.map((field) => ({
+    ...field,
+    id: deps.randomId('field'),
+  }))
+  const starterFieldIds = starterFields.map((field) => field.id)
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`
@@ -746,10 +761,10 @@ export async function createAdminFormRecord(
         ${formId},
         ${candidateSlug},
         ${normalizedTitle},
-        ${'Deskripsi form baru'},
+        ${description},
         'DRAFT'::"FormStatus",
-        'STANDARD'::"FormMode",
-        ${'Terima kasih, data Anda berhasil dikirim.'},
+        ${formMode}::"FormMode",
+        ${successMessage},
         ${serializeFormSettings(
           'STANDARD',
           { passingPercentage: DEFAULT_QUIZ_PASS_PERCENTAGE },
@@ -781,14 +796,40 @@ export async function createAdminFormRecord(
           ${field.label},
           ${field.type}::"FieldType",
           ${index + 1},
-          ${true},
-          ${field.placeholder},
+          ${field.required},
+          ${field.placeholder ?? null},
           ${null},
           ${true},
           NOW(),
           NOW()
         )
       `
+
+      const options = field.options ?? []
+      for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
+        const option = options[optionIndex]
+        await tx.$executeRaw`
+          INSERT INTO field_options (
+            id,
+            field_id,
+            label,
+            value,
+            "order",
+            is_correct,
+            points,
+            created_at
+          ) VALUES (
+            ${deps.randomId('option')},
+            ${field.id},
+            ${option.label},
+            ${option.label},
+            ${optionIndex + 1},
+            ${option.isCorrect === true},
+            ${option.points ?? 0},
+            NOW()
+          )
+        `
+      }
     }
   })
 

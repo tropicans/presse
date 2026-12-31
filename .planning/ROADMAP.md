@@ -1,18 +1,19 @@
 # Project Roadmap
 
-## Current Milestone: v2.8 — Form Builder P0 UX Quick Wins
+## Current Milestone: v2.9 — Form Builder P1: Templates & 3-Tab Editor
 
-**Goal:** Menyelesaikan 4 perbaikan P0 paling berdampak dari audit `/uxaudit` pada `AdminFormEditor.tsx`: keamanan auto-save (fokus kursor + bebas error prematur), progressive disclosure di kartu pertanyaan, tombol tambah pertanyaan kontekstual dengan auto-scroll/auto-focus, serta konfirmasi `Gabungkan ke 1 Langkah` dan Undo hapus field.
+**Goal:** Template Picker saat membuat form baru, workspace editor 3 tab (`Pertanyaan` | `Langkah & Alur` | `Pengaturan & Bagikan`), tombol `Publikasikan` + `Ctrl+S`, pintasan `Enter` tambah opsi, dan validasi inline per kartu dengan auto-scroll/focus.
 
 ### Phases
-- [x] **Phase 75:** Reproducing Tests First — RED Phase (`EDIT-01..04`)
-- [x] **Phase 76:** Auto-Save Guard & Stable Field Keys (`EDIT-01`)
-- [x] **Phase 77:** Progressive Disclosure on Field Cards (`EDIT-02`)
-- [x] **Phase 78:** Contextual Add, Auto-Focus/Scroll, Merge Confirmation & Undo Toast (`EDIT-03`, `EDIT-04`), Validation, Rebuild & Live Verification
+- [x] **Phase 79:** Reproducing Tests First — RED Phase (`FORM-01..04`)
+- [x] **Phase 80:** Template Catalog & `"Buat form baru"` Template Picker (`FORM-01`)
+- [x] **Phase 81:** 3-Tab Editor Workspace, `Publikasikan` & `Ctrl+S` (`FORM-02`)
+- [x] **Phase 82:** Fast Option Entry, Inline Card Validation (`FORM-03`, `FORM-04`), Validation, Rebuild & Live Verification
 
 ## Completed Milestones
 
-- [Milestone v2.7: Deep Security Debt Remediation (Shipped: 2026-12-30, `11802ba`, quick follow-ups `4c8824d`..`42c8402`)](milestones/v2.7-REQUIREMENTS.md) — Phases 71-74
+- [Milestone v2.8: Form Builder P0 UX Quick Wins (Shipped: 2026-12-31, `35db6d4`)](REQUIREMENTS.md) — Phases 75-78
+- [Milestone v2.7: Deep Security Debt Remediation (Shipped: 2026-12-30, `11802ba`, quick follow-ups `4c8824d`..`42c8402`)](REQUIREMENTS.md) — Phases 71-74
 - [Milestone v2.6: Comprehensive Security Hardening (Shipped: 2026-12-30, `5fd5c13` + `21e8d5a`)](REQUIREMENTS.md) — Phases 64-70
 - [Milestone v2.5: UX Audit Remediation & Interaction Polish (Shipped: 2026-12-30, `d0cc229`)](REQUIREMENTS.md) — Phases 59-63
 - [Milestone v2.4: Editorial Monochrome Unification & antislop-ui Remediation (Shipped: 2026-12-30, `7a2b809`)](REQUIREMENTS.md) — Phases 54-58

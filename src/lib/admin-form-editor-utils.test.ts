@@ -4,6 +4,7 @@ import {
   buildSyncedFieldKeyMap,
   canAutoSaveForm,
   countActiveConditionalRoutes,
+  getFormValidationErrors,
   restoreDeletedField,
 } from './admin-form-editor-utils'
 
@@ -112,5 +113,37 @@ describe('admin-form-editor-utils', () => {
 
     expect(synced.get('f1')).toBe('f1')
     expect(synced.get('field_persisted_2')).toBe('new-uuid-1')
+  })
+
+  it('collects inline per-field validation errors and identifies the first invalid field', () => {
+    const summary = getFormValidationErrors({
+      title: '  ',
+      pages: [{ id: 'p1' }, { id: 'p2' }],
+      fields: [
+        makeField({ id: 'f1', label: '  ' }),
+        makeField({
+          id: 'f2',
+          label: 'Pilih satu',
+          type: 'radio',
+          options: [
+            { label: 'A', isCorrect: true, points: 1, nextPageId: '' },
+            { label: 'B', isCorrect: true, points: 1, nextPageId: '' },
+          ],
+        }),
+        makeField({
+          id: 'f3',
+          label: 'Dropdown',
+          type: 'select',
+          options: [{ label: '   ', isCorrect: false, points: 0, nextPageId: '' }],
+        }),
+      ],
+    })
+
+    expect(summary.titleError).toBeTruthy()
+    expect(summary.emptyStepIds).toEqual(['p2'])
+    expect(summary.fieldErrors.f1).toContain('Label')
+    expect(summary.fieldErrors.f2).toContain('satu jawaban benar')
+    expect(summary.fieldErrors.f3).toContain('minimal satu opsi')
+    expect(summary.firstInvalidFieldId).toBe('f1')
   })
 })

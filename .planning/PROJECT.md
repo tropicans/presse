@@ -7,7 +7,8 @@ Platform pengelolaan formulir publik, kiriman (submissions), dan dashboard admin
 Memungkinkan pembuatan dan pengisian formulir publik secara dinamis, andal, cepat, dan aman dengan dukungan visual yang premium.
 
 ## Current State
-Milestone **v2.8 Form Builder P0 UX Quick Wins** in progress (Phases 75-78).
+Milestone **v2.9 Form Builder P1 — Templates & 3-Tab Editor** in progress (Phases 79-82).
+Milestone **v2.8 Form Builder P0 UX Quick Wins** shipped (2026-12-31, commit `35db6d4`).
 Milestone **v2.7 Deep Security Debt Remediation** shipped (2026-12-30, commit `11802ba`, rate-limit/k6 `4c8824d`, quick ops/CSP/Redis/forms split `9cabcc9`..`42c8402`).
 Milestone **v2.6 Comprehensive Security Hardening** shipped (2026-12-30, commit `5fd5c13`, ops cleanup `21e8d5a`).
 Milestone **v2.5 UX Audit Remediation & Interaction Polish** shipped (2026-12-30, commit `d0cc229`).
@@ -16,7 +17,7 @@ Milestone **v2.3 File Upload & MinIO Object Storage** shipped (2026-11-16).
 Phases 1-74 completed across milestones v1.1 - v2.7.
 
 ## Next Milestone Goals
-Complete Milestone v2.8 (P0 UX quick wins in `AdminFormEditor.tsx`): eliminate auto-save focus loss & premature validation errors, apply progressive disclosure on field cards (branching, quiz key, copy-from), add contextual bottom `+ Tambah Pertanyaan` insertion with auto-scroll/auto-focus, confirm destructive `Gabungkan ke 1 Langkah`, and add Undo toast for field deletion.
+Complete Milestone v2.9 (P1 UX improvements): Template Picker in `"Buat form baru"` (`AdminFormsList.tsx` + `POST /api/admin/forms` + `src/lib/form-templates.ts`), 3-tab simplified editor (`Pertanyaan` | `Langkah & Alur` | `Pengaturan & Bagikan`), explicit topbar `Publikasikan` button, `Ctrl+S` save shortcut, `Enter`-to-add-option shortcut, and inline per-card validation errors with auto-scroll/focus.
 
 <details>
 <summary>Archived Milestone v2.3: File Upload & MinIO Object Storage (Shipped: 2026-11-16)</summary>

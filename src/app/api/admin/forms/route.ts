@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/auth'
 import { isAllowedOrigin } from '@/lib/csrf'
+import { isValidFormTemplateId, type FormTemplateId } from '@/lib/form-templates'
 import { createAdminForm, FormSubmissionError, listAdminForms } from '@/lib/forms'
 
 const MAX_FORM_TITLE_LENGTH = 200
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     }
 
     const rawTitle = (body as Record<string, unknown>).title
+    const rawTemplateId = (body as Record<string, unknown>).templateId
     const title = typeof rawTitle === 'string' ? rawTitle : ''
     if (title.length > MAX_FORM_TITLE_LENGTH) {
       return NextResponse.json(
@@ -48,7 +50,15 @@ export async function POST(request: Request) {
       )
     }
 
-    const form = await createAdminForm(title)
+    let templateId: FormTemplateId | undefined
+    if (rawTemplateId !== undefined && rawTemplateId !== null && rawTemplateId !== '') {
+      if (!isValidFormTemplateId(rawTemplateId)) {
+        return NextResponse.json({ error: 'Template form tidak valid' }, { status: 400 })
+      }
+      templateId = rawTemplateId
+    }
+
+    const form = await createAdminForm(title, templateId)
 
     return NextResponse.json({ data: form }, { status: 201 })
   } catch (error) {

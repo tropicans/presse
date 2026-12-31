@@ -110,3 +110,63 @@ export function buildSyncedFieldKeyMap(
 
   return nextMap
 }
+
+export interface FormValidationSummary {
+  titleError: string | null
+  emptyStepIds: string[]
+  fieldErrors: Record<string, string>
+  firstInvalidFieldId: string | null
+  summaryMessage: string | null
+}
+
+export function getFormValidationErrors(form: AutoSaveFormCandidate): FormValidationSummary {
+  const titleError = !form.title.trim() ? 'Judul form wajib diisi.' : null
+  const emptyStepIds = form.pages
+    .filter((page) => !form.fields.some((field) => field.pageId === page.id))
+    .map((page) => page.id)
+
+  const fieldErrors: Record<string, string> = {}
+  let firstInvalidFieldId: string | null = null
+
+  for (const field of form.fields) {
+    if (!field.label.trim()) {
+      fieldErrors[field.id] = 'Label pertanyaan wajib diisi.'
+      firstInvalidFieldId ??= field.id
+      continue
+    }
+
+    if (field.type === 'radio' || field.type === 'select' || field.type === 'likert') {
+      const validOptions = field.options.filter((option) => option.label.trim().length > 0)
+      if (validOptions.length === 0) {
+        fieldErrors[field.id] = 'Tambahkan minimal satu opsi jawaban.'
+        firstInvalidFieldId ??= field.id
+        continue
+      }
+
+      if (field.type === 'radio' || field.type === 'likert') {
+        const correctCount = validOptions.filter((option) => option.isCorrect).length
+        if (correctCount > 1) {
+          fieldErrors[field.id] = 'Hanya boleh ada satu jawaban benar per pertanyaan.'
+          firstInvalidFieldId ??= field.id
+        }
+      }
+    }
+  }
+
+  let summaryMessage: string | null = null
+  if (titleError) {
+    summaryMessage = titleError
+  } else if (emptyStepIds.length > 0) {
+    summaryMessage = 'Setiap langkah harus memiliki minimal satu field sebelum disimpan.'
+  } else if (firstInvalidFieldId) {
+    summaryMessage = fieldErrors[firstInvalidFieldId]
+  }
+
+  return {
+    titleError,
+    emptyStepIds,
+    fieldErrors,
+    firstInvalidFieldId,
+    summaryMessage,
+  }
+}

@@ -49,6 +49,7 @@ import {
   isDuplicateAttendanceError,
   processQueuedSubmissionJobs,
 } from './form-submission-jobs'
+import type { FormTemplateId } from './form-templates'
 import {
   buildSubmissionMeta,
   MAX_TEXT_LENGTH,
@@ -1150,8 +1151,8 @@ export async function updateAdminForm(id: string, payload: UpdateAdminFormPayloa
   return updateAdminFormRecord(id, payload, formAdminDeps)
 }
 
-export async function createAdminForm(title: string) {
-  return createAdminFormRecord(title, formAdminDeps)
+export async function createAdminForm(title: string, templateId?: FormTemplateId) {
+  return createAdminFormRecord(title, formAdminDeps, templateId)
 }
 
 export async function deleteAdminForm(id: string) {
